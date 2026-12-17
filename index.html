@@ -93,6 +93,8 @@
   .era-fadewrap img.now{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
   .era-fadebar{display:flex;align-items:center;gap:8px;padding:7px 11px 2px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#a9bccd}
   .era-fadebar input{flex:1;accent-color:#d8a94e;height:22px}
+  .past-btn{display:block;width:100%;margin:2px 0 8px;padding:11px;border-radius:12px;border:1px solid rgba(216,169,78,.55);background:rgba(216,169,78,.14);color:#e9c87e;font-size:13px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+  .past-video{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;display:block;background:#0a0e14;margin-bottom:8px}
 
   /* Loading + credits */
   #loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(5,8,13,.55);z-index:9}
@@ -171,7 +173,7 @@ var CITIES = [
         img:"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Panorama_Notre-Dame_de_Paris.jpg/3840px-Panorama_Notre-Dame_de_Paris.jpg",
         credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Panorama_Notre-Dame_de_Paris.jpg">Alexandre Duret-Lutz</a>, CC BY-SA 2.0, via Wikimedia Commons.',
         facts:[
-          { yaw:-10, pitch:9, title:"Notre-Dame Cathedral",
+          { yaw:-10, pitch:9, title:"Notre-Dame Cathedral", past:{src:"https://jadestaticbuilds.github.io/city-walker/past-notre-dame-1450.mp4", label:"View to the past · c.1450"},
             text:"Construction began in 1163, and the twin towers, each 69 metres tall, were finished around 1250. For centuries the cathedral was the ceremonial heart of France: kings were crowned and emperors anointed here, Napoleon among them in 1804. The 2019 fire destroyed the spire and roof in a single evening, watched live around the world. After a five-year restoration involving some 2,000 craftspeople, Notre-Dame reopened in December 2024, its stone cleaned to a brightness unseen in centuries.",
             eras:[{"era": "c.1450", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Miniature_Chroniques_de_Jean_Frossard.jpg/960px-Miniature_Chroniques_de_Jean_Frossard.jpg", "caption": "Louis of Anjou enters Paris in 1385, Notre-Dame behind the walls.", "credit": "Master of Antoine of Burgundy, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Miniature_Chroniques_de_Jean_Frossard.jpg"}, {"era": "2019", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Notre-Dame_en_feu%2C_20h06.jpg/960px-Notre-Dame_en_feu%2C_20h06.jpg", "caption": "The roof and spire burn on the evening of 15 April 2019.", "credit": "GodefroyParis, CC BY-SA 4.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Notre-Dame_en_feu,_20h06.jpg"}, {"era": "2024", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Chancel_of_Notre-Dame_de_Paris%2C_2024_%2810%29.jpg/960px-Chancel_of_Notre-Dame_de_Paris%2C_2024_%2810%29.jpg", "caption": "The restored chancel and new bronze altar, weeks after reopening.", "credit": "Ibex73, CC BY 4.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Chancel_of_Notre-Dame_de_Paris,_2024_(10).jpg"}] },
           { yaw:-2, pitch:-20, title:"Point Zéro",
@@ -8469,6 +8471,26 @@ function showFact(f){
     strip.appendChild(card);
   });
   hint.textContent = eras.length > 1 ? "Drag the slider to fade then to now · swipe for " + eras.length + " pictures" : "";
+  var oldPast = document.getElementById("pastWrap");
+  if (oldPast) oldPast.remove();
+  if (f.past){
+    var wrap = document.createElement("div"); wrap.id = "pastWrap";
+    var btn = document.createElement("button"); btn.className = "past-btn";
+    btn.textContent = "▶ " + f.past.label;
+    btn.addEventListener("click", function(){
+      var v = document.createElement("video");
+      v.className = "past-video"; v.src = f.past.src;
+      v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
+      v.setAttribute("playsinline", "");
+      wrap.innerHTML = ""; wrap.appendChild(v);
+      var stop = document.createElement("button"); stop.className = "past-btn";
+      stop.textContent = "Back to today";
+      stop.addEventListener("click", function(){ v.pause(); wrap.remove(); });
+      wrap.appendChild(stop);
+    });
+    wrap.appendChild(btn);
+    strip.parentNode.insertBefore(wrap, strip);
+  }
   factEl.style.display = "block";
   factEl.scrollTop = 0;
   strip.scrollLeft = 0;
