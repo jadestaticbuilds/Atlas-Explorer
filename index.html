@@ -13871,6 +13871,8 @@ function enterCity(c, startIdx){
   document.getElementById("galleryFacts").style.display = gal ? "flex" : "none";
   canvas.style.display = gal ? "none" : "block";
   compassEl.style.display = gal ? "none" : "flex";
+  if (gal){ timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0; }
+  else setupTimeline();
   if (gal){ goToStop(stopIdx, true); Sound.setScene(c.id, stopIdx); return; }
   if (!gl) { showLoading(true, "This device could not start the 3D view. Tap here to go back."); loadingEl.onclick = function(){ loadingEl.onclick = null; exitCity(); }; return; }
   if (!prog) initGL();
