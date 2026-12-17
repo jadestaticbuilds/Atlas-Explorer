@@ -100,6 +100,7 @@
         <div class="stop" id="hudStop"></div>
         <div class="count" id="hudCount"></div>
       </div>
+      <button class="hud-btn" id="soundBtn" aria-pressed="true">Sound on</button>
       <button class="hud-btn" id="creditsBtn">Credits</button>
       <button class="hud-btn" id="exitBtn">Cities</button>
     </div>
@@ -1226,6 +1227,7 @@ function enterCity(c){
   if (!prog) initGL();
   resize();
   goToStop(0, true);
+  Sound.setScene(c.id, 0); /* CW-SOUND */
   requestAnimationFrame(frame);
 }
 function exitCity(){
@@ -1233,6 +1235,7 @@ function exitCity(){
   pickerEl.style.display = "block";
   city = null;
   hideFact();
+  Sound.setScene(null); /* CW-SOUND */
 }
 document.getElementById("exitBtn").addEventListener("click", exitCity);
 
@@ -1345,6 +1348,7 @@ function goToStop(idx, instant){
       fovFrom = fov;
     }
     updateHud();
+    Sound.setScene(city.id, idx); /* CW-SOUND */
     /* Preload neighbours so walking feels instant. */
     [idx - 1, idx + 1].forEach(function(i){
       if (i >= 0 && i < city.stops.length) loadImage(city.stops[i].img).catch(function(){});
@@ -1484,6 +1488,401 @@ function placePins(aspect){
     pins[i].style.top = ((0.5 - ny * 0.5) * canvas.clientHeight) + "px";
   }
 }
+
+/* ============================================================
+   AMBIENT SOUND — the sound of standing where the camera stands.
+   George's spec (Dec 16, 2026): simulate the ambient sound
+   environment of the POV, per stop. Not a music track.
+   Everything is synthesized live with WebAudio: filtered noise
+   beds (river, fountain, wind, city hum, leaves, murmur) plus
+   scheduled one-shots (bells, birds, gulls, a Métro train,
+   passing cars, water laps). No audio files, no requests.
+
+   MERGE HOOKS (all one-liners, marked CW-SOUND in the file):
+     1. Toggle button in .hud-top, before #creditsBtn.
+     2. enterCity():  Sound.setScene(c.id, 0);
+     3. goToStop():   Sound.setScene(city.id, idx);  (after updateHud)
+     4. exitCity():   Sound.setScene(null);
+   This block is self-contained; it only needs the #soundBtn
+   element to exist. New cities/wonders add rows to SOUNDSCAPES
+   keyed "cityId:stopIndex". Unknown stops get a gentle default.
+   ============================================================ */
+var Sound = (function(){
+  "use strict";
+  var ctx = null, master = null, noiseBuf = {}, current = null;
+  var enabled = true;           /* default ON after first tap */
+  var wantedKey = null;         /* scene asked for before unlock */
+  var debug = { scenes: 0, lastKey: null, layers: 0 };
+  window.__cwSound = debug;     /* harmless test instrumentation */
+
+  /* ---------- per-stop soundscapes ----------
+     Layer kinds:
+       bed:  continuous filtered noise. k=noise color, f=filter type,
+             hz=cutoff, q=resonance, g=gain, lfo=[rateHz, depth, "g"|"hz"]
+       hum:  low sine (city electrical hum), hz, g
+       ev:   scheduled one-shots. kind, every=[minSec,maxSec], g
+     Gains are deliberately gentle: this is background air. */
+  function bed(k, f, hz, g, lfo, q){ return { t:"bed", k:k, f:f, hz:hz, g:g, lfo:lfo || null, q:q || 0.7 }; }
+  function hum(hz, g){ return { t:"hum", hz:hz, g:g }; }
+  function ev(kind, every, g){ return { t:"ev", kind:kind, every:every, g:g }; }
+
+  var SOUNDSCAPES = {
+    /* ---- Paris: through a day ---- */
+    "paris:0": [ /* Notre-Dame Parvis, night, wet stone */
+      bed("brown","lowpass",170,0.050,[0.05,0.012,"g"]),
+      bed("pink","lowpass",420,0.016,[0.07,0.007,"g"]),
+      hum(50,0.006),
+      ev("bell",[38,75],0.16), ev("carFar",[16,34],0.05), ev("lap",[9,20],0.020) ],
+    "paris:1": [ /* Place Dauphine, overcast quiet square */
+      bed("pink","bandpass",650,0.012,[0.11,0.005,"g"],0.5),
+      bed("white","highpass",5200,0.006,[0.09,0.003,"g"]),
+      bed("brown","lowpass",200,0.020),
+      ev("bird",[7,16],0.05), ev("carFar",[20,40],0.035) ],
+    "paris:2": [ /* Square du Vert-Galant, sunrise on the Seine */
+      bed("pink","lowpass",560,0.075,[0.08,0.018,"g"]),
+      bed("white","highpass",6000,0.008,[0.13,0.004,"g"]),
+      ev("bird",[2.5,7],0.075), ev("lap",[3,8],0.035) ],
+    "paris:3": [ /* Louvre, Cour Napoléon, morning */
+      bed("pink","bandpass",800,0.014,[0.1,0.006,"g"],0.45),
+      bed("brown","lowpass",220,0.022),
+      ev("gravel",[4,10],0.05), ev("bird",[5,12],0.05), ev("murmurSwell",[14,26],0.03) ],
+    "paris:4": [ /* Place Vendôme, night, near silence */
+      bed("brown","lowpass",150,0.030,[0.04,0.008,"g"]),
+      hum(50,0.005),
+      ev("carFar",[24,48],0.04) ],
+    "paris:5": [ /* Place de la Concorde, night, fountain + circling traffic */
+      bed("white","highpass",1400,0.055,[0.16,0.012,"g"]),
+      bed("pink","bandpass",2900,0.030,[0.21,0.009,"g"],0.6),
+      bed("brown","lowpass",240,0.045,[0.06,0.014,"g"]),
+      ev("car",[5,11],0.085), ev("lap",[2,5],0.025) ],
+    "paris:6": [ /* Pont de Bir-Hakeim, dawn, river + Métro overhead */
+      bed("pink","lowpass",520,0.065,[0.07,0.015,"g"]),
+      bed("brown","lowpass",200,0.025),
+      ev("bird",[3,8],0.065), ev("train",[42,80],0.14), ev("lap",[4,9],0.03) ],
+
+    /* ---- Venice: at dawn ---- */
+    "venice:0": [ /* Piazza San Marco, dawn, pigeons waking */
+      bed("pink","bandpass",700,0.010,[0.08,0.004,"g"],0.5),
+      bed("brown","lowpass",160,0.014),
+      ev("flutter",[5,13],0.055), ev("coo",[6,15],0.045), ev("gull",[18,38],0.04), ev("bell",[55,95],0.10) ],
+    "venice:1": [ /* The Piazzetta, sunrise over the lagoon */
+      bed("pink","lowpass",480,0.055,[0.09,0.016,"g"]),
+      ev("lap",[2.5,6],0.045), ev("gull",[9,20],0.06), ev("knock",[12,26],0.04) ],
+    "venice:2": [ /* Castello Waterfront, dawn */
+      bed("pink","lowpass",500,0.060,[0.08,0.018,"g"]),
+      bed("pink","bandpass",420,0.012,[0.05,160,"hz"],1.1),
+      ev("lap",[3,7],0.04), ev("gull",[11,24],0.055), ev("boat",[30,60],0.05) ],
+    "venice:3": [ /* Viale Giuseppe Garibaldi, dusk avenue */
+      bed("white","highpass",5600,0.007,[0.07,0.003,"g"]),
+      bed("brown","lowpass",150,0.012),
+      ev("cricket",[3,8],0.035), ev("gravel",[9,20],0.035), ev("bird",[14,28],0.03) ],
+    "venice:4": [ /* San Giuseppe Bridge, morning canal */
+      bed("pink","lowpass",450,0.040,[0.09,0.012,"g"]),
+      ev("lap",[3,7],0.04), ev("bird",[4,10],0.06), ev("bell",[48,90],0.09) ],
+    "venice:5": [ /* The Red Wall, quiet lane, morning */
+      bed("white","highpass",5800,0.006,[0.1,0.003,"g"]),
+      bed("pink","bandpass",750,0.008,[0.09,0.003,"g"],0.5),
+      ev("bird",[4,11],0.055), ev("gull",[22,45],0.035) ],
+
+    /* ---- Rome: through a day ---- */
+    "rome:0": [ /* The Colosseum, morning */
+      bed("brown","lowpass",210,0.035,[0.05,0.010,"g"]),
+      bed("pink","bandpass",850,0.012,[0.1,0.005,"g"],0.45),
+      ev("bird",[3,8],0.06), ev("gravel",[6,14],0.04), ev("carFar",[14,28],0.04) ],
+    "rome:1": [ /* Circus Maximus, open grass valley */
+      bed("pink","bandpass",480,0.020,[0.06,190,"hz"],1.0),
+      bed("white","highpass",6000,0.006,[0.08,0.003,"g"]),
+      bed("brown","lowpass",180,0.016),
+      ev("bird",[5,13],0.05) ],
+    "rome:2": [ /* Tiber Island, river both sides */
+      bed("pink","lowpass",640,0.080,[0.07,0.016,"g"]),
+      ev("bird",[5,12],0.05), ev("lap",[3,7],0.03), ev("carFar",[18,36],0.035) ],
+    "rome:3": [ /* Inside the Pantheon, midday hush */
+      bed("pink","lowpass",320,0.020,[0.05,0.006,"g"]),
+      bed("pink","bandpass",560,0.016,[0.07,0.007,"g"],0.4),
+      ev("drip",[11,26],0.05), ev("murmurSwell",[10,20],0.035) ],
+    "rome:4": [ /* The Tiber Riverbank, plane trees */
+      bed("pink","lowpass",540,0.060,[0.08,0.014,"g"]),
+      bed("white","highpass",5400,0.009,[0.11,0.004,"g"]),
+      ev("bird",[4,10],0.055), ev("lap",[4,9],0.03) ],
+    "rome:5": [ /* Castel Sant'Angelo Roof, overcast, high wind */
+      bed("pink","bandpass",520,0.034,[0.07,230,"hz"],0.9),
+      bed("brown","lowpass",200,0.028,[0.05,0.010,"g"]),
+      ev("gull",[10,22],0.05), ev("bell",[60,110],0.08) ],
+    "rome:6": [ /* St Peter's Square, night, vast and hushed */
+      bed("white","highpass",1500,0.026,[0.14,0.006,"g"]),
+      bed("brown","lowpass",170,0.034,[0.04,0.009,"g"]),
+      hum(50,0.005),
+      ev("bell",[70,120],0.10), ev("carFar",[20,42],0.035), ev("gravel",[12,26],0.025) ]
+  };
+  var DEFAULT_SCENE = [
+    bed("pink","lowpass",520,0.035,[0.08,0.010,"g"]),
+    bed("brown","lowpass",190,0.020),
+    ev("bird",[6,14],0.045) ];
+
+  /* ---------- graph ---------- */
+  function makeNoise(kind){
+    var len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var d = buf.getChannelData(0), i, last = 0, b0=0,b1=0,b2=0;
+    for (i = 0; i < len; i++){
+      var w = Math.random() * 2 - 1;
+      if (kind === "white"){ d[i] = w * 0.55; }
+      else if (kind === "brown"){ last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2; }
+      else { /* pink, Paul Kellet approximation */
+        b0 = 0.99765 * b0 + w * 0.0990460;
+        b1 = 0.96300 * b1 + w * 0.2965164;
+        b2 = 0.57000 * b2 + w * 1.0526913;
+        d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.22;
+      }
+    }
+    return buf;
+  }
+  function unlock(){
+    if (!ctx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      var comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -24; comp.ratio.value = 6;
+      comp.connect(ctx.destination);
+      master = ctx.createGain();
+      master.gain.value = enabled ? 0.9 : 0;
+      master.connect(comp);
+      noiseBuf.white = makeNoise("white");
+      noiseBuf.pink  = makeNoise("pink");
+      noiseBuf.brown = makeNoise("brown");
+      debug.ctxState = function(){ return ctx.state; };
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    if (wantedKey && (!current || current.key !== wantedKey)) startScene(wantedKey);
+  }
+  function noiseSrc(kind){
+    var s = ctx.createBufferSource();
+    s.buffer = noiseBuf[kind]; s.loop = true;
+    s.playbackRate.value = 0.92 + Math.random() * 0.16;
+    return s;
+  }
+  function buildLayer(L, out, bag){
+    if (L.t === "bed"){
+      var src = noiseSrc(L.k), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+      flt.type = L.f; flt.frequency.value = L.hz; flt.Q.value = L.q;
+      g.gain.value = L.g;
+      src.connect(flt); flt.connect(g); g.connect(out); src.start();
+      bag.nodes.push(src);
+      if (L.lfo){
+        var osc = ctx.createOscillator(), og = ctx.createGain();
+        osc.frequency.value = L.lfo[0]; og.gain.value = L.lfo[1];
+        osc.connect(og);
+        og.connect(L.lfo[2] === "hz" ? flt.frequency : g.gain);
+        osc.start(); bag.nodes.push(osc);
+      }
+    } else if (L.t === "hum"){
+      var o = ctx.createOscillator(), og2 = ctx.createGain();
+      o.type = "sine"; o.frequency.value = L.hz; og2.gain.value = L.g;
+      o.connect(og2); og2.connect(out); o.start(); bag.nodes.push(o);
+    } else if (L.t === "ev"){
+      scheduleEvent(L, out, bag, true);
+    }
+  }
+  function scheduleEvent(L, out, bag, first){
+    var span = L.every[1] - L.every[0];
+    var wait = (first ? 1.5 + Math.random() * L.every[0] * 0.7
+                      : L.every[0] + Math.random() * span) * 1000;
+    var id = setTimeout(function(){
+      if (bag.dead) return;
+      if (enabled && ctx && ctx.state === "running") oneShot(L.kind, out, L.g);
+      scheduleEvent(L, out, bag, false);
+    }, wait);
+    bag.timers.push(id);
+  }
+
+  /* ---------- one-shots: all soft-edged, nothing startling ---------- */
+  function env(g, t0, peak, attack, decay){
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + attack + decay);
+  }
+  function tone(out, type, f0, f1, t0, dur, peak, attack){
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t0);
+    if (f1) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    env(g, t0, peak, attack || 0.02, dur);
+    o.connect(g); g.connect(out);
+    o.start(t0); o.stop(t0 + dur + 0.1);
+  }
+  function noiseHit(out, kind, fType, hz, q, t0, dur, peak, attack, hzEnd){
+    var s = noiseSrc(kind); s.loop = false;
+    var flt = ctx.createBiquadFilter(), g = ctx.createGain();
+    flt.type = fType; flt.Q.value = q;
+    flt.frequency.setValueAtTime(hz, t0);
+    if (hzEnd) flt.frequency.exponentialRampToValueAtTime(hzEnd, t0 + dur);
+    env(g, t0, peak, attack, dur);
+    s.connect(flt); flt.connect(g); g.connect(out);
+    s.start(t0, Math.random() * 2); s.stop(t0 + dur + 0.1);
+  }
+  function oneShot(kind, out, g){
+    var t = ctx.currentTime + 0.05, i, n;
+    switch (kind){
+      case "bell": { /* distant church bell, inharmonic partials */
+        var f = [174.6, 196, 220][Math.floor(Math.random() * 3)];
+        [[1,1],[2.02,0.55],[2.74,0.32],[3.76,0.16],[5.4,0.07]].forEach(function(p){
+          tone(out, "sine", f * p[0], null, t, 4.5 + Math.random() * 1.5, g * p[1] * 0.5, 0.015);
+        });
+        break; }
+      case "bird": { /* dawn chirps: short frequency sweeps */
+        n = 2 + Math.floor(Math.random() * 3);
+        var base = 2600 + Math.random() * 1400;
+        for (i = 0; i < n; i++){
+          var st = t + i * (0.16 + Math.random() * 0.1);
+          tone(out, "sine", base * (0.9 + Math.random() * 0.25), base * (1.15 + Math.random() * 0.3), st, 0.09, g * 0.5, 0.015);
+        }
+        break; }
+      case "gull": { /* descending cry with a wobble */
+        var o = ctx.createOscillator(), og = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(1350, t);
+        o.frequency.exponentialRampToValueAtTime(880, t + 0.55);
+        lfo.frequency.value = 26; lg.gain.value = 60;
+        lfo.connect(lg); lg.connect(o.frequency);
+        var flt = ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = 1200; flt.Q.value = 2.2;
+        env(og, t, g * 0.35, 0.08, 0.6);
+        o.connect(flt); flt.connect(og); og.connect(out);
+        o.start(t); o.stop(t + 0.8); lfo.start(t); lfo.stop(t + 0.8);
+        break; }
+      case "train": { /* Métro rumbling over the bridge */
+        noiseHit(out, "brown", "lowpass", 130, 0.6, t, 7.5, g, 2.6);
+        noiseHit(out, "pink", "bandpass", 320, 1.4, t + 0.4, 6.5, g * 0.35, 2.4, 210);
+        for (i = 0; i < 7; i++) /* rail joints, soft */
+          noiseHit(out, "white", "bandpass", 900, 3, t + 1.6 + i * 0.72, 0.07, g * 0.10, 0.01);
+        break; }
+      case "car": case "carFar": { /* a pass, panned across */
+        var far = kind === "carFar", dur = far ? 5.5 : 4.2;
+        var s = noiseSrc("pink"); s.loop = false;
+        var flt2 = ctx.createBiquadFilter(), cg = ctx.createGain();
+        flt2.type = "bandpass"; flt2.Q.value = 0.8;
+        flt2.frequency.setValueAtTime(far ? 320 : 480, t);
+        flt2.frequency.exponentialRampToValueAtTime(far ? 520 : 950, t + dur / 2);
+        flt2.frequency.exponentialRampToValueAtTime(far ? 280 : 420, t + dur);
+        env(cg, t, g, dur / 2, dur / 2);
+        var dest = out;
+        if (ctx.createStereoPanner){
+          var pan = ctx.createStereoPanner();
+          var dir = Math.random() < 0.5 ? 1 : -1;
+          pan.pan.setValueAtTime(-0.75 * dir, t);
+          pan.pan.linearRampToValueAtTime(0.75 * dir, t + dur);
+          pan.connect(out); dest = pan;
+        }
+        s.connect(flt2); flt2.connect(cg); cg.connect(dest);
+        s.start(t, Math.random() * 2); s.stop(t + dur + 0.1);
+        break; }
+      case "lap": /* water against stone */
+        noiseHit(out, "pink", "lowpass", 620, 0.7, t, 0.9, g, 0.25, 340);
+        break;
+      case "knock": /* gondola wood against a mooring post */
+        tone(out, "sine", 140, 82, t, 0.35, g * 0.8, 0.008);
+        noiseHit(out, "pink", "lowpass", 700, 0.7, t, 0.25, g * 0.4, 0.02);
+        break;
+      case "boat": { /* distant motorboat putter */
+        var bo = ctx.createOscillator(), bg = ctx.createGain(), am = ctx.createOscillator(), amg = ctx.createGain();
+        bo.type = "triangle"; bo.frequency.value = 58;
+        am.frequency.value = 9; amg.gain.value = g * 0.5;
+        bg.gain.value = g * 0.5;
+        am.connect(amg); amg.connect(bg.gain);
+        var bf = ctx.createBiquadFilter(); bf.type = "lowpass"; bf.frequency.value = 240;
+        bo.connect(bf); bf.connect(bg); bg.connect(out);
+        bg.gain.setValueAtTime(0.0001, t);
+        bg.gain.linearRampToValueAtTime(g * 0.5, t + 3);
+        bg.gain.linearRampToValueAtTime(0.0001, t + 9);
+        bo.start(t); bo.stop(t + 9.2); am.start(t); am.stop(t + 9.2);
+        break; }
+      case "flutter": /* pigeon wings */
+        for (i = 0; i < 6; i++)
+          noiseHit(out, "white", "bandpass", 1400, 1.2, t + i * 0.11, 0.08, g * (0.5 + Math.random() * 0.5), 0.02);
+        break;
+      case "coo": /* pigeon coo */
+        tone(out, "sine", 520, 430, t, 0.32, g * 0.6, 0.06);
+        tone(out, "sine", 500, 410, t + 0.42, 0.4, g * 0.5, 0.06);
+        break;
+      case "cricket": { /* dusk phrase */
+        var co = ctx.createOscillator(), cg2 = ctx.createGain(), am2 = ctx.createOscillator(), amg2 = ctx.createGain();
+        co.type = "sine"; co.frequency.value = 4300 + Math.random() * 400;
+        am2.frequency.value = 22; amg2.gain.value = g * 0.5;
+        cg2.gain.value = g * 0.5;
+        am2.connect(amg2); amg2.connect(cg2.gain);
+        co.connect(cg2); cg2.connect(out);
+        cg2.gain.setValueAtTime(0.0001, t);
+        cg2.gain.linearRampToValueAtTime(g * 0.5, t + 0.4);
+        cg2.gain.linearRampToValueAtTime(0.0001, t + 2.6);
+        co.start(t); co.stop(t + 2.8); am2.start(t); am2.stop(t + 2.8);
+        break; }
+      case "gravel": /* footsteps crunching past */
+        n = 4 + Math.floor(Math.random() * 4);
+        for (i = 0; i < n; i++)
+          noiseHit(out, "white", "highpass", 2600, 0.7, t + i * (0.42 + Math.random() * 0.12), 0.09, g * (0.35 + Math.random() * 0.4), 0.012);
+        break;
+      case "drip": /* oculus drip in stone hush */
+        tone(out, "sine", 980, 520, t, 0.28, g * 0.7, 0.006);
+        tone(out, "sine", 980, 520, t + 0.38, 0.28, g * 0.22, 0.006);
+        break;
+      case "murmurSwell": /* voices drifting nearer, then away */
+        noiseHit(out, "pink", "bandpass", 620, 0.45, t, 5.5, g, 2.4, 480);
+        break;
+    }
+  }
+
+  /* ---------- scene crossfade ---------- */
+  function startScene(key){
+    var layers = SOUNDSCAPES[key] || DEFAULT_SCENE;
+    var out = ctx.createGain();
+    out.gain.value = 0;
+    out.connect(master);
+    var bag = { key: key, out: out, nodes: [], timers: [], dead: false };
+    layers.forEach(function(L){ buildLayer(L, out, bag); });
+    out.gain.setTargetAtTime(1, ctx.currentTime, 0.65); /* ~2s arrival */
+    if (current) retire(current);
+    current = bag;
+    debug.scenes++; debug.lastKey = key; debug.layers = layers.length;
+  }
+  function retire(bag){
+    bag.dead = true;
+    bag.timers.forEach(clearTimeout);
+    bag.out.gain.setTargetAtTime(0, ctx.currentTime, 0.55);
+    setTimeout(function(){
+      bag.nodes.forEach(function(n){ try { n.stop(); } catch (e) {} });
+      try { bag.out.disconnect(); } catch (e) {}
+    }, 2600);
+  }
+  function setScene(cityId, stopIdx){
+    wantedKey = cityId ? cityId + ":" + stopIdx : null;
+    if (!ctx) return;               /* unlock() will start it */
+    if (!wantedKey){ if (current){ retire(current); current = null; } return; }
+    if (current && current.key === wantedKey) return;
+    startScene(wantedKey);
+  }
+  function setEnabled(on){
+    enabled = on;
+    if (master) master.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.25);
+    var btn = document.getElementById("soundBtn");
+    if (btn){
+      btn.textContent = on ? "Sound on" : "Sound off";
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.style.opacity = on ? "1" : "0.55";
+    }
+  }
+
+  /* First tap anywhere unlocks audio (autoplay rules). */
+  document.addEventListener("pointerdown", unlock);
+  document.addEventListener("keydown", unlock);
+  var btn = document.getElementById("soundBtn");
+  if (btn) btn.addEventListener("click", function(){
+    unlock();
+    setEnabled(!enabled);
+  });
+
+  return { setScene: setScene, unlock: unlock };
+})();
+
 </script>
 </body>
 </html>
