@@ -24,6 +24,27 @@
   .city-card.soon{cursor:default}
   .city-card.soon img{filter:grayscale(.55) brightness(.62)}
   .city-card.soon .tag{border-color:rgba(255,255,255,.25);color:#aebccb}
+
+  /* ---------- Map picker ---------- */
+  .picker-toggle{display:flex;gap:8px;justify-content:center;margin:0 auto 20px}
+  .picker-toggle button{background:rgba(255,255,255,.06);border:1px solid rgba(216,169,78,.4);color:#c8d4e2;font-size:12px;letter-spacing:.16em;text-transform:uppercase;padding:8px 22px;border-radius:999px;cursor:pointer}
+  .picker-toggle button.on{background:rgba(216,169,78,.18);color:#e9c87e;border-color:rgba(216,169,78,.8)}
+  #mapView{max-width:860px;margin:0 auto}
+  .map-frame{position:relative;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.10);background:#0d141f;margin-bottom:14px}
+  .map-frame img.map-img{display:block;width:100%;filter:invert(.88) brightness(.92) contrast(.92) sepia(.25) hue-rotate(175deg) saturate(.55);opacity:.9}
+  .map-frame.inset{aspect-ratio:48/30}
+  .map-frame.inset img.map-img{position:absolute;width:750%;max-width:none;left:-345.8%;top:-88%}
+  .map-cap{position:absolute;left:12px;top:10px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#9fb0c0;background:rgba(10,14,20,.55);padding:4px 10px;border-radius:999px}
+  .map-pin{position:absolute;transform:translate(-50%,-50%);cursor:pointer;z-index:2;padding:10px;margin:-10px}
+  .map-pin .dot{display:block;width:11px;height:11px;border-radius:50%;background:#e9c87e;border:2px solid #0a0e14;box-shadow:0 0 0 2px rgba(233,200,126,.55),0 2px 8px rgba(0,0,0,.6)}
+  .map-pin .lbl{position:absolute;left:16px;top:50%;transform:translateY(-50%);white-space:nowrap;font-family:Georgia,"Times New Roman",serif;font-size:14px;color:#f2e7cf;text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.9)}
+  .map-pin.flip .lbl{left:auto;right:16px}
+  .map-pin.soon{cursor:default}
+  .map-pin.soon .dot{background:#8fa2b5;box-shadow:0 0 0 2px rgba(143,162,181,.4)}
+  .map-pin.soon .lbl{color:#aebccb}
+  #worldMap .map-pin .dot{width:8px;height:8px}
+  .map-pin.below .lbl{left:50%;right:auto;top:17px;transform:translateX(-50%)}
+  .map-pin.above .lbl{left:50%;right:auto;top:auto;bottom:17px;transform:translateX(-50%)}
   #picker .foot{text-align:center;color:#66788c;font-size:12px;margin-top:22px;line-height:1.6}
 
   /* ---------- Walk view ---------- */
@@ -87,7 +108,12 @@
     <div class="kicker">A walking tour</div>
     <h1>City Walker</h1>
     <div class="sub">Stand in real streets. Look around. Learn what you are seeing.</div>
-    <div id="cityList"></div>
+    <div class="picker-toggle"><button id="togMap" class="on">Map</button><button id="togList">List</button></div>
+    <div id="mapView">
+      <div class="map-frame" id="worldMap"><img class="map-img" alt="" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/BlankMap-World-Equirectangular.svg/1280px-BlankMap-World-Equirectangular.svg.png"></div>
+      <div class="map-frame inset" id="europeMap"><img class="map-img" alt="" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/BlankMap-World-Equirectangular.svg/1920px-BlankMap-World-Equirectangular.svg.png"><div class="map-cap">Europe</div></div>
+    </div>
+    <div id="cityList" style="display:none"></div>
     <div class="foot">Photographs are open-licensed panoramas of the real places.<br>Drag to look around &middot; tap the gold pins to learn &middot; walk stop to stop.</div>
   </div>
 
@@ -131,7 +157,7 @@
    ============================================================ */
 var CITIES = [
   {
-    id:"paris", name:"Paris", country:"France",
+    id:"paris", "lat": 48.86, "lon": 2.35, name:"Paris", country:"France",
     line:"Notre-Dame to the Eiffel Tower, through a Paris day.",
     cover:"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Pont_de_Bir-Hakeim_and_the_Eiffel_Tower%2C_April_2007.jpg/1280px-Pont_de_Bir-Hakeim_and_the_Eiffel_Tower%2C_April_2007.jpg",
     stops:[
@@ -229,7 +255,7 @@ var CITIES = [
     ]
   },
   {
-    "id": "venice",
+    "id": "venice", "lat": 45.44, "lon": 12.34,
     "name": "Venice",
     "country": "Italy",
     "line": "St Mark's to quiet Castello, Venice at dawn.",
@@ -613,7 +639,7 @@ var CITIES = [
     ]
   },
   {
-    "id": "rome",
+    "id": "rome", "lat": 41.9, "lon": 12.5,
     "name": "Rome",
     "country": "Italy",
     "line": "The Colosseum to St Peter's Square, Rome through a day.",
@@ -1085,7 +1111,7 @@ var CITIES = [
     ]
   },
   {
-    "id": "palermo",
+    "id": "palermo", "lat": 38.12, "lon": 13.36,
     "name": "Palermo",
     "country": "Italy",
     "line": "Baroque squares and medieval alleys to the beach at Mondello.",
@@ -1688,7 +1714,7 @@ var CITIES = [
     ]
   },
   {
-    "id": "berlin",
+    "id": "berlin", "lat": 52.52, "lon": 13.4,
     "name": "Berlin",
     "country": "Germany",
     "line": "TV Tower to the Reichstag, a capital rebuilt.",
@@ -2291,7 +2317,7 @@ var CITIES = [
     ]
   },
   {
-    "id": "london",
+    "id": "london", "lat": 51.51, "lon": -0.13,
     "name": "London",
     "country": "England",
     "line": "London icons, landmark to landmark.",
@@ -2684,7 +2710,7 @@ var CITIES = [
     ]
   },
   {
-    "id": "dresden",
+    "id": "dresden", "lat": 51.05, "lon": 13.74,
     "name": "Dresden",
     "country": "Germany",
     "line": "Baroque Dresden, rebuilt from the ashes.",
@@ -3002,7 +3028,7 @@ var CITIES = [
     ]
   },
   {
-    "id": "hamburg",
+    "id": "hamburg", "lat": 53.55, "lon": 10.0,
     "name": "Hamburg",
     "country": "Germany",
     "line": "Warehouse canals and harbour light.",
@@ -3341,7 +3367,7 @@ var CITIES = [
     ]
   },
   {
-    "id": "dusseldorf",
+    "id": "dusseldorf", "lat": 51.23, "lon": 6.78,
     "name": "Düsseldorf",
     "country": "Germany",
     "line": "Fashion avenue to Rhine bridges at sunrise.",
@@ -3745,7 +3771,7 @@ var CITIES = [
       }
     ]
   },
-  { id:"kyoto", name:"Kyoto", country:"Japan", line:"Temple gates, bamboo, and seventeen centuries of quiet.", soon:true }
+  { id:"kyoto", "lat": 35.01, "lon": 135.77, name:"Kyoto", country:"Japan", line:"Temple gates, bamboo, and seventeen centuries of quiet.", soon:true }
 ];
 
 /* ---------- Picker ---------- */
@@ -3764,6 +3790,34 @@ CITIES.forEach(function(c){
     '<div class="line">' + c.country + " &middot; " + c.line + "</div></div>";
   if (!c.soon) card.addEventListener("click", function(){ enterCity(c); });
   cityListEl.appendChild(card);
+});
+/* Map pins: world frame (dot + label outside Europe) and Europe inset (labelled) */
+function mapPin(c, xPct, yPct, labelled, flip){
+  var pin = document.createElement("div");
+  pin.className = "map-pin" + (c.soon ? " soon" : "") + (flip === "below" ? " below" : flip === "above" ? " above" : flip ? " flip" : "");
+  pin.style.left = xPct + "%"; pin.style.top = yPct + "%";
+  pin.innerHTML = '<span class="dot"></span>' + (labelled ? '<span class="lbl">' + c.name + (c.soon ? " (soon)" : "") + "</span>" : "");
+  if (!c.soon) pin.addEventListener("click", function(){ enterCity(c); });
+  return pin;
+}
+var worldMapEl = document.getElementById("worldMap");
+var europeMapEl = document.getElementById("europeMap");
+var FLIP = { venice:1, rome:1, palermo:1, london:1, hamburg:1, dresden:"below", dusseldorf:"above", kyoto:1 };
+CITIES.forEach(function(c){
+  if (c.lat === undefined) return;
+  var inEurope = c.lon > -14 && c.lon < 34 && c.lat > 34 && c.lat < 64;
+  worldMapEl.appendChild(mapPin(c, (c.lon + 180) / 360 * 100, (90 - c.lat) / 180 * 100, !inEurope, !!FLIP[c.id]));
+  if (inEurope) europeMapEl.appendChild(mapPin(c, (c.lon + 14) / 48 * 100, (64 - c.lat) / 30 * 100, true, !!FLIP[c.id]));
+});
+var mapViewEl = document.getElementById("mapView");
+var togMap = document.getElementById("togMap"), togList = document.getElementById("togList");
+togMap.addEventListener("click", function(){
+  mapViewEl.style.display = "block"; cityListEl.style.display = "none";
+  togMap.classList.add("on"); togList.classList.remove("on");
+});
+togList.addEventListener("click", function(){
+  mapViewEl.style.display = "none"; cityListEl.style.display = "block";
+  togList.classList.add("on"); togMap.classList.remove("on");
 });
 
 /* ---------- WebGL panorama renderer ---------- */
