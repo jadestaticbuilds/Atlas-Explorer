@@ -28,7 +28,7 @@
 
   /* ---------- Map picker ---------- */
   .picker-toggle{display:flex;gap:8px;justify-content:center;margin:0 auto 20px}
-  .picker-toggle button{background:rgba(255,255,255,.06);border:1px solid rgba(216,169,78,.4);color:#c8d4e2;font-size:12px;letter-spacing:.16em;text-transform:uppercase;padding:8px 22px;border-radius:999px;cursor:pointer}
+  .picker-toggle button{background:rgba(255,255,255,.06);border:1px solid rgba(216,169,78,.4);color:#c8d4e2;font-size:12px;letter-spacing:.16em;text-transform:uppercase;padding:12px 22px;min-height:44px;border-radius:999px;cursor:pointer}
   .picker-toggle button.on{background:rgba(216,169,78,.18);color:#e9c87e;border-color:rgba(216,169,78,.8)}
   #mapView{max-width:860px;margin:0 auto}
   .map-frame{position:relative;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.10);background:#0d141f;margin-bottom:14px}
@@ -36,7 +36,7 @@
   .map-frame.inset{aspect-ratio:48/30}
   .map-frame.inset img.map-img{position:absolute;width:750%;max-width:none;left:-345.8%;top:-88%}
   .map-cap{position:absolute;left:12px;top:10px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#9fb0c0;background:rgba(10,14,20,.55);padding:4px 10px;border-radius:999px}
-  .map-pin{position:absolute;transform:translate(-50%,-50%);cursor:pointer;z-index:2;padding:10px;margin:-10px}
+  .map-pin{position:absolute;transform:translate(-50%,-50%);cursor:pointer;z-index:2;padding:17px;margin:-17px}
   .map-pin .dot{display:block;width:11px;height:11px;border-radius:50%;background:#e9c87e;border:2px solid #0a0e14;box-shadow:0 0 0 2px rgba(233,200,126,.55),0 2px 8px rgba(0,0,0,.6)}
   .map-pin .lbl{position:absolute;left:16px;top:50%;transform:translateY(-50%);white-space:nowrap;font-family:Georgia,"Times New Roman",serif;font-size:14px;color:#f2e7cf;text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.9)}
   .map-pin.flip .lbl{left:auto;right:16px}
@@ -56,7 +56,7 @@
   .hud-top .city{letter-spacing:.28em;font-size:10px;color:#e9c87e;text-transform:uppercase}
   .hud-top .stop{font-family:Georgia,"Times New Roman",serif;font-size:21px;line-height:1.15;margin-top:2px;text-shadow:0 1px 8px rgba(0,0,0,.7)}
   .hud-top .count{color:#c8d4e2;font-size:12px;margin-top:2px}
-  .hud-btn{pointer-events:auto;background:rgba(10,15,22,.66);border:1px solid rgba(255,255,255,.22);color:#eef2f6;border-radius:999px;padding:9px 14px;font-size:13px;cursor:pointer;backdrop-filter:blur(6px)}
+  .hud-btn{pointer-events:auto;background:rgba(10,15,22,.66);border:1px solid rgba(255,255,255,.22);color:#eef2f6;border-radius:999px;padding:12px 14px;min-height:44px;font-size:13px;cursor:pointer;backdrop-filter:blur(6px)}
   .hud-btn:active{background:rgba(216,169,78,.35)}
   .hud-bottom{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 34px;padding-bottom:max(34px,calc(14px + env(safe-area-inset-bottom)));background:linear-gradient(0deg,rgba(5,8,13,.72),rgba(5,8,13,0));display:flex;align-items:center;gap:10px}
   .walk-btn{flex:1;background:rgba(10,15,22,.7);border:1px solid rgba(255,255,255,.24);color:#eef2f6;border-radius:14px;padding:14px 8px;font-size:14px;cursor:pointer;backdrop-filter:blur(6px);text-align:center}
@@ -68,15 +68,15 @@
   .dots span.on{background:#e9c87e}
 
   /* Fact pins */
-  .pin{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(10,15,22,.62);border:1.5px solid #e9c87e;color:#e9c87e;font-size:16px;line-height:31px;text-align:center;cursor:pointer;backdrop-filter:blur(4px);z-index:5;transition:opacity .2s}
+  .pin{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(10,15,22,.62);border:1.5px solid #e9c87e;color:#e9c87e;font-size:16px;line-height:41px;text-align:center;cursor:pointer;backdrop-filter:blur(4px);z-index:5;transition:opacity .2s}
   .pin:active{background:rgba(216,169,78,.55);color:#fff}
-  .pin::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid rgba(233,200,126,.35)}
+  .pin::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid rgba(233,200,126,.35)}
 
   /* Fact card */
   #fact{position:absolute;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:rgba(12,17,25,.94);border:1px solid rgba(216,169,78,.4);border-radius:16px;padding:16px 18px 14px;z-index:8;display:none;backdrop-filter:blur(10px);max-height:min(74dvh,640px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
   #fact h3{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:20px;color:#f3d894;margin-bottom:4px;padding-right:28px}
   #fact p{font-size:14.5px;line-height:1.6;color:#dde6f0;margin-top:10px}
-  #fact .close{position:absolute;top:8px;right:10px;background:none;border:none;color:#9fb0c0;font-size:20px;cursor:pointer;padding:6px;z-index:2}
+  #fact .close{position:absolute;top:2px;right:2px;width:44px;height:44px;background:none;border:none;color:#9fb0c0;font-size:20px;cursor:pointer;padding:0;z-index:2}
   /* Era timeline strip inside the fact card */
   .era-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 8px;margin:6px -6px 0;scrollbar-width:none;touch-action:pan-x pan-y}
   .era-strip::-webkit-scrollbar{display:none}
@@ -92,14 +92,14 @@
   .era-fadewrap{position:relative}
   .era-fadewrap img.now{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
   .era-fadebar{display:flex;align-items:center;gap:8px;padding:7px 11px 2px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#a9bccd}
-  .era-fadebar input{flex:1;accent-color:#d8a94e;height:22px}
+  .era-fadebar input{flex:1;accent-color:#d8a94e;height:36px}
   .past-btn{display:block;width:100%;margin:2px 0 8px;padding:11px;border-radius:12px;border:1px solid rgba(216,169,78,.55);background:rgba(216,169,78,.14);color:#e9c87e;font-size:13px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
   .deep{margin-top:14px;border-top:1px solid rgba(255,255,255,.14);padding-top:10px}
   .deep h4{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#e9c87e;margin:14px 0 6px;font-weight:600}
   .deep p{font-size:14px;line-height:1.65;color:#d7e1ec;margin:0 0 8px}
   .deep .person b{color:#eef3f9}
   .past-video{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;display:block;background:#0a0e14;margin-bottom:8px}
-  #addPlaceBtn{display:block;margin:14px auto 4px;padding:11px 18px;border-radius:999px;border:1px solid rgba(216,169,78,.6);background:rgba(216,169,78,.14);color:#e9c87e;font-size:13px;letter-spacing:.06em;cursor:pointer}
+  #addPlaceBtn{display:block;margin:14px auto 4px;padding:13px 18px;min-height:44px;border-radius:999px;border:1px solid rgba(216,169,78,.6);background:rgba(216,169,78,.14);color:#e9c87e;font-size:13px;letter-spacing:.06em;cursor:pointer}
   #addForm{position:absolute;inset:0;display:none;overflow-y:auto;background:rgba(7,10,16,.97);z-index:14;padding:calc(20px + env(safe-area-inset-top)) 20px 40px}
   #addForm h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:24px;margin-bottom:6px}
   #addForm p{font-size:13px;line-height:1.6;color:#b9c7d8;margin-bottom:14px}
@@ -113,7 +113,7 @@
   .map-pin.visited .dot{background:#9fd8a8}
   #timeWrap{position:absolute;left:14px;right:14px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:8;display:none;align-items:center;gap:10px;background:rgba(7,10,16,.55);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:8px 14px}
   #timeWrap span{font-size:12px;color:#e9c87e;white-space:nowrap;letter-spacing:.04em}
-  #timeWrap input{flex:1;accent-color:#d8a94e;height:22px}
+  #timeWrap input{flex:1;accent-color:#d8a94e;height:36px}
   #timeImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;z-index:3}
 
   /* Loading + credits */
@@ -176,7 +176,7 @@
       <button class="hud-btn" id="creditsBtn">Credits</button>
       <button class="hud-btn" id="exitBtn">Cities</button>
     </div>
-    <div id="fact"><button class="close" id="factClose" aria-label="Close fact card">&times;</button><h3 id="factTitle"></h3><div class="era-strip" id="factEras"></div><div class="era-hint" id="factEraHint"></div><p id="factText"></p></div>
+    <div id="fact" role="dialog" aria-modal="false" aria-labelledby="factTitle" aria-live="polite" tabindex="-1"><button class="close" id="factClose" aria-label="Close fact card">&times;</button><h3 id="factTitle"></h3><div class="era-strip" id="factEras"></div><div class="era-hint" id="factEraHint"></div><p id="factText"></p></div>
     <div class="hud-bottom">
       <button class="walk-btn" id="prevBtn">&larr; Walk back<small id="prevName"></small></button>
       <div class="dots" id="dots"></div>
@@ -10225,6 +10225,7 @@ var city = null, stopIdx = 0;
 var yaw = 0, pitch = 0, fov = 1.25;            /* radians; fov is vertical */
 var yawVel = 0, pitchVel = 0;
 var mixAmt = 0, fading = false, fadeStart = 0, fadeDur = 650;
+var currentImg = null; /* resolved image (full-res or fallback) of current stop */
 var yawFrom = 0, yawTo = 0, fovFrom = 1.25;
 var imgCache = {}; var imgCacheOrder = [];                              /* url -> HTMLImageElement (loaded) */
 var reducedMotion = false;
@@ -10277,13 +10278,22 @@ function loadImageRaw(url){
     var img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = function(){
+      var out = img;
       if (CW_MAXTEX && (img.naturalWidth > CW_MAXTEX || img.naturalHeight > CW_MAXTEX)){
-        reject(new Error("image exceeds MAX_TEXTURE_SIZE: " + url));
-        return;
+        /* Too wide for this GPU (full-res original, or 3840 on a small
+           texture limit): downscale to fit instead of failing. */
+        try {
+          var sc = Math.min(CW_MAXTEX / img.naturalWidth, CW_MAXTEX / img.naturalHeight);
+          var cv = document.createElement("canvas");
+          cv.width = Math.max(1, Math.floor(img.naturalWidth * sc));
+          cv.height = Math.max(1, Math.floor(img.naturalHeight * sc));
+          cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+          out = cv;
+        } catch(e){ reject(new Error("image exceeds MAX_TEXTURE_SIZE: " + url)); return; }
       }
-      imgCache[url] = img; imgCacheOrder.push(url);
+      imgCache[url] = out; imgCacheOrder.push(url);
       while (imgCacheOrder.length > 10){ var old = imgCacheOrder.shift(); delete imgCache[old]; }
-      resolve(img);
+      resolve(out);
     };
     img.onerror = function(){ reject(new Error("image failed: " + url)); };
     img.src = url;
@@ -10356,13 +10366,15 @@ function buildPins(){
     pin._fact = f;
     pin.addEventListener("click", function(ev){
       ev.stopPropagation();
-      showFact(f);
+      showFact(f, pin);
     });
-    keyActivate(pin, f.title, function(){ showFact(f); });
+    keyActivate(pin, f.title, function(){ showFact(f, pin); });
     pinsEl.appendChild(pin);
   });
 }
-function showFact(f){
+var factReturnFocus = null;
+function showFact(f, opener){
+  factReturnFocus = opener || document.activeElement;
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   document.getElementById("factTitle").textContent = f.title;
   var oldListen = document.getElementById("listenBtn");
@@ -10478,6 +10490,7 @@ function showFact(f){
     var wrap = document.createElement("div"); wrap.id = "pastWrap";
     var btn = document.createElement("button"); btn.className = "past-btn";
     btn.textContent = "▶ " + f.past.label;
+    function showPastBtn(){ wrap.innerHTML = ""; wrap.appendChild(btn); }
     btn.addEventListener("click", function(){
       var v = document.createElement("video");
       v.className = "past-video"; v.src = f.past.src;
@@ -10486,7 +10499,7 @@ function showFact(f){
       wrap.innerHTML = ""; wrap.appendChild(v);
       var stop = document.createElement("button"); stop.className = "past-btn";
       stop.textContent = "Back to today";
-      stop.addEventListener("click", function(){ v.pause(); wrap.remove(); });
+      stop.addEventListener("click", function(){ v.pause(); v.removeAttribute("src"); showPastBtn(); });
       wrap.appendChild(stop);
     });
     wrap.appendChild(btn);
@@ -10495,14 +10508,22 @@ function showFact(f){
   factEl.style.display = "block";
   factEl.scrollTop = 0;
   strip.scrollLeft = 0;
+  var fc = document.getElementById("factClose");
+  if (fc && fc.focus){ try { fc.focus({ preventScroll: true }); } catch(e){ fc.focus(); } }
 }
-function hideFact(){
+function hideFact(restoreFocus){
+  var wasOpen = factEl.style.display !== "none" && factEl.style.display !== "";
   factEl.style.display = "none";
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   var pv = factEl.querySelector("video");
   if (pv) pv.pause();
+  if (restoreFocus && wasOpen && factReturnFocus && document.contains(factReturnFocus) && factReturnFocus.focus){
+    try { factReturnFocus.focus({ preventScroll: true }); } catch(e){ factReturnFocus.focus(); }
+  }
+  factReturnFocus = null;
 }
-document.getElementById("factClose").addEventListener("click", hideFact);
+document.getElementById("factClose").addEventListener("click", function(){ hideFact(true); });
+factEl.addEventListener("keydown", function(ev){ if (ev.key === "Escape") hideFact(true); });
 
 var goToken = 0;
 function goToStop(idx, instant){
@@ -10516,6 +10537,7 @@ function goToStop(idx, instant){
     cwMarkVisited(myCity.id);
     showLoading(false);
     stopIdx = idx;
+    currentImg = img;
     if (instant || reducedMotion){
       uploadTexture(texA, img);
       uploadTexture(texB, img);
@@ -10644,9 +10666,9 @@ function frame(now){
     fov = fovFrom + (1.25 - fovFrom) * e - Math.sin(e * Math.PI) * 0.16;
     if (t >= 1){
       fading = false; mixAmt = 0;
-      /* B becomes the new A for the next walk. */
-      var stop = city.stops[stopIdx];
-      if (imgCache[stop.img]) uploadTexture(texA, imgCache[stop.img]);
+      /* B becomes the new A for the next walk. Use the resolved image:
+         its cache key may be the full-res URL, not stop.img. */
+      if (currentImg) uploadTexture(texA, currentImg);
     }
   }
   var aspect = canvas.width / Math.max(1, canvas.height);
@@ -11643,6 +11665,7 @@ timeSlider.addEventListener("input", function(){
     img.onerror = function(){ msg.textContent = "That file would not open as a photo."; };
     var objUrl = URL.createObjectURL(file);
     img.onload = (function(prev){ return function(){ URL.revokeObjectURL(objUrl); prev(); }; })(img.onload);
+    img.onerror = (function(prev){ return function(){ URL.revokeObjectURL(objUrl); prev(); }; })(img.onerror);
     img.src = objUrl;
   });
 })();
