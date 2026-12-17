@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>City Walker</title>
 <style>
@@ -8180,17 +8181,23 @@ var CITIES = [
 var pickerEl = document.getElementById("picker");
 var walkEl = document.getElementById("walk");
 var cityListEl = document.getElementById("cityList");
+function keyActivate(el, label, fn){
+  el.tabIndex = 0; el.setAttribute("role", "button"); el.setAttribute("aria-label", label);
+  el.addEventListener("keydown", function(ev){
+    if (ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); fn(); }
+  });
+}
 CITIES.forEach(function(c){
   var card = document.createElement("div");
   card.className = "city-card" + (c.soon ? " soon" : "");
   var cover = c.cover || (c.stops && c.stops[0] && c.stops[0].img);
   card.innerHTML =
-    (cover ? '<img alt="" src="' + cover + '">' : "") +
+    (cover ? '<img alt="" loading="lazy" src="' + cover + '">' : "") +
     '<div class="shade"></div>' +
     '<div class="tag">' + (c.soon ? "Coming next" : "Walk it") + "</div>" +
     '<div class="meta"><div class="name">' + c.name + '</div>' +
     '<div class="line">' + c.country + " &middot; " + c.line + "</div></div>";
-  if (!c.soon) card.addEventListener("click", function(){ enterCity(c); });
+  if (!c.soon){ card.addEventListener("click", function(){ enterCity(c); }); keyActivate(card, "Walk " + c.name, function(){ enterCity(c); }); }
   cityListEl.appendChild(card);
 });
 /* Map pins: world frame (dot + label outside Europe) and Europe inset (labelled) */
@@ -8199,7 +8206,7 @@ function mapPin(c, xPct, yPct, labelled, flip){
   pin.className = "map-pin" + (c.soon ? " soon" : "") + (flip === "below" ? " below" : flip === "above" ? " above" : flip ? " flip" : "");
   pin.style.left = xPct + "%"; pin.style.top = yPct + "%";
   pin.innerHTML = '<span class="dot"></span>' + (labelled ? '<span class="lbl">' + c.name + (c.soon ? " (soon)" : "") + "</span>" : "");
-  if (!c.soon) pin.addEventListener("click", function(){ enterCity(c); });
+  if (!c.soon){ pin.addEventListener("click", function(){ enterCity(c); }); keyActivate(pin, "Walk " + c.name, function(){ enterCity(c); }); }
   return pin;
 }
 var worldMapEl = document.getElementById("worldMap");
@@ -8303,7 +8310,7 @@ var yaw = 0, pitch = 0, fov = 1.25;            /* radians; fov is vertical */
 var yawVel = 0, pitchVel = 0;
 var mixAmt = 0, fading = false, fadeStart = 0, fadeDur = 650;
 var yawFrom = 0, yawTo = 0, fovFrom = 1.25;
-var imgCache = {};                              /* url -> HTMLImageElement (loaded) */
+var imgCache = {}; var imgCacheOrder = [];                              /* url -> HTMLImageElement (loaded) */
 var reducedMotion = false;
 try { reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
 
@@ -8322,10 +8329,14 @@ var loadingTxt = document.getElementById("loadingTxt");
 
 function loadImage(url){
   return new Promise(function(resolve, reject){
-    if (imgCache[url]) return resolve(imgCache[url]);
+    if (imgCache[url]){ imgCacheOrder = imgCacheOrder.filter(function(u){ return u !== url; }); imgCacheOrder.push(url); return resolve(imgCache[url]); }
     var img = new Image();
     img.crossOrigin = "anonymous";
-    img.onload = function(){ imgCache[url] = img; resolve(img); };
+    img.onload = function(){
+      imgCache[url] = img; imgCacheOrder.push(url);
+      while (imgCacheOrder.length > 10){ var old = imgCacheOrder.shift(); delete imgCache[old]; }
+      resolve(img);
+    };
     img.onerror = function(){ reject(new Error("image failed: " + url)); };
     img.src = url;
   });
@@ -8340,7 +8351,7 @@ function enterCity(c){
   city = c; stopIdx = 0;
   pickerEl.style.display = "none";
   walkEl.style.display = "block";
-  if (!gl) { showLoading(true, "This device could not start the 3D view."); return; }
+  if (!gl) { showLoading(true, "This device could not start the 3D view. Tap here to go back."); loadingEl.onclick = function(){ loadingEl.onclick = null; exitCity(); }; return; }
   if (!prog) initGL();
   resize();
   goToStop(0, true);
@@ -8348,6 +8359,8 @@ function enterCity(c){
   requestAnimationFrame(frame);
 }
 function exitCity(){
+  goToken++;
+  showLoading(false);
   walkEl.style.display = "none";
   pickerEl.style.display = "block";
   city = null;
@@ -8385,6 +8398,7 @@ function buildPins(){
       ev.stopPropagation();
       showFact(f);
     });
+    keyActivate(pin, f.title, function(){ showFact(f); });
     pinsEl.appendChild(pin);
   });
 }
@@ -8462,11 +8476,15 @@ function showFact(f){
 function hideFact(){ factEl.style.display = "none"; }
 document.getElementById("factClose").addEventListener("click", hideFact);
 
+var goToken = 0;
 function goToStop(idx, instant){
+  var myCity = city;
+  var token = ++goToken;
   var stop = city.stops[idx];
   hideFact();
   showLoading(true, "Loading " + stop.name + "…");
   loadImage(stop.img).then(function(img){
+    if (token !== goToken || city !== myCity) return; /* stale load, user moved on */
     showLoading(false);
     stopIdx = idx;
     if (instant || reducedMotion){
@@ -8495,7 +8513,9 @@ function goToStop(idx, instant){
       if (i >= 0 && i < city.stops.length) loadImage(city.stops[i].img).catch(function(){});
     });
   }).catch(function(){
-    showLoading(true, "That view could not load. Check the connection and tap Walk again.");
+    if (token !== goToken || city !== myCity) return;
+    showLoading(true, "That view could not load. Tap here to go back, then Walk again.");
+    loadingEl.onclick = function(){ loadingEl.onclick = null; showLoading(false); };
   });
 }
 prevBtn.addEventListener("click", function(){ if (stopIdx > 0) goToStop(stopIdx - 1); });
