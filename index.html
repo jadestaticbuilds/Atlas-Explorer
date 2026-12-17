@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>City Walker</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:#0a0e14;color:#eef2f6;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  #app{position:fixed;inset:0;height:100dvh}
+
+  /* ---------- City picker ---------- */
+  #picker{position:absolute;inset:0;overflow-y:auto;padding:calc(18px + env(safe-area-inset-top)) 18px 34px;padding-bottom:max(34px,calc(18px + env(safe-area-inset-bottom)));background:radial-gradient(120% 90% at 50% 0%,#16222f 0%,#0a0e14 60%)}
+  #picker .kicker{letter-spacing:.32em;font-size:11px;color:#d8a94e;text-transform:uppercase;text-align:center;margin-top:10px}
+  #picker h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:40px;text-align:center;margin:8px 0 4px}
+  #picker .sub{text-align:center;color:#9fb0c0;font-size:14px;margin-bottom:26px}
+  .city-card{position:relative;border-radius:16px;overflow:hidden;margin:0 auto 16px;max-width:560px;aspect-ratio:16/8;background:#131c28;border:1px solid rgba(255,255,255,.08);cursor:pointer}
+  .city-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.92}
+  .city-card .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,10,16,.05) 40%,rgba(6,10,16,.82) 100%)}
+  .city-card .meta{position:absolute;left:18px;right:18px;bottom:14px}
+  .city-card .name{font-family:Georgia,"Times New Roman",serif;font-size:28px;line-height:1.1}
+  .city-card .line{color:#c8d4e2;font-size:13px;margin-top:3px}
+  .city-card .tag{position:absolute;top:12px;right:12px;background:rgba(10,14,20,.72);border:1px solid rgba(216,169,78,.55);color:#e9c87e;font-size:11px;letter-spacing:.14em;text-transform:uppercase;padding:5px 10px;border-radius:999px}
+  .city-card.soon{cursor:default}
+  .city-card.soon img{filter:grayscale(.55) brightness(.62)}
+  .city-card.soon .tag{border-color:rgba(255,255,255,.25);color:#aebccb}
+  #picker .foot{text-align:center;color:#66788c;font-size:12px;margin-top:22px;line-height:1.6}
+
+  /* ---------- Walk view ---------- */
+  #walk{position:absolute;inset:0;display:none;background:#000}
+  #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .hud-top{position:absolute;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 14px 26px;background:linear-gradient(180deg,rgba(5,8,13,.68),rgba(5,8,13,0));pointer-events:none;display:flex;align-items:flex-start;gap:10px}
+  .hud-top .titles{flex:1;min-width:0}
+  .hud-top .city{letter-spacing:.28em;font-size:10px;color:#e9c87e;text-transform:uppercase}
+  .hud-top .stop{font-family:Georgia,"Times New Roman",serif;font-size:21px;line-height:1.15;margin-top:2px;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+  .hud-top .count{color:#c8d4e2;font-size:12px;margin-top:2px}
+  .hud-btn{pointer-events:auto;background:rgba(10,15,22,.66);border:1px solid rgba(255,255,255,.22);color:#eef2f6;border-radius:999px;padding:9px 14px;font-size:13px;cursor:pointer;backdrop-filter:blur(6px)}
+  .hud-btn:active{background:rgba(216,169,78,.35)}
+  .hud-bottom{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 34px;padding-bottom:max(34px,calc(14px + env(safe-area-inset-bottom)));background:linear-gradient(0deg,rgba(5,8,13,.72),rgba(5,8,13,0));display:flex;align-items:center;gap:10px}
+  .walk-btn{flex:1;background:rgba(10,15,22,.7);border:1px solid rgba(255,255,255,.24);color:#eef2f6;border-radius:14px;padding:14px 8px;font-size:14px;cursor:pointer;backdrop-filter:blur(6px);text-align:center}
+  .walk-btn small{display:block;color:#9fb0c0;font-size:11px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .walk-btn:active{background:rgba(216,169,78,.35)}
+  .walk-btn[disabled]{opacity:.32;pointer-events:none}
+  .dots{display:flex;gap:6px;justify-content:center;padding:0 2px}
+  .dots span{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.32)}
+  .dots span.on{background:#e9c87e}
+
+  /* Fact pins */
+  .pin{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(10,15,22,.62);border:1.5px solid #e9c87e;color:#e9c87e;font-size:16px;line-height:31px;text-align:center;cursor:pointer;backdrop-filter:blur(4px);z-index:5;transition:opacity .2s}
+  .pin:active{background:rgba(216,169,78,.55);color:#fff}
+  .pin::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid rgba(233,200,126,.35)}
+
+  /* Fact card */
+  #fact{position:absolute;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:rgba(12,17,25,.92);border:1px solid rgba(216,169,78,.4);border-radius:16px;padding:16px 18px 14px;z-index:8;display:none;backdrop-filter:blur(10px)}
+  #fact h3{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:19px;color:#f3d894;margin-bottom:6px}
+  #fact p{font-size:14.5px;line-height:1.55;color:#dde6f0}
+  #fact .close{position:absolute;top:8px;right:10px;background:none;border:none;color:#9fb0c0;font-size:20px;cursor:pointer;padding:6px}
+
+  /* Loading + credits */
+  #loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(5,8,13,.55);z-index:9}
+  #loading .ring{width:42px;height:42px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#e9c87e;animation:spin 0.9s linear infinite}
+  #loading .txt{color:#c8d4e2;font-size:13px;letter-spacing:.08em}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #credits{position:absolute;inset:0;display:none;overflow-y:auto;background:rgba(7,10,16,.96);z-index:12;padding:calc(20px + env(safe-area-inset-top)) 20px 40px}
+  #credits h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:24px;margin-bottom:14px}
+  #credits p{font-size:13px;line-height:1.7;color:#b9c7d8;margin-bottom:10px}
+  #credits a{color:#e9c87e}
+  @media (prefers-reduced-motion: reduce){#loading .ring{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="picker">
+    <div class="kicker">A walking tour</div>
+    <h1>City Walker</h1>
+    <div class="sub">Stand in real streets. Look around. Learn what you are seeing.</div>
+    <div id="cityList"></div>
+    <div class="foot">Photographs are open-licensed panoramas of the real places.<br>Drag to look around &middot; tap the gold pins to learn &middot; walk stop to stop.</div>
+  </div>
+
+  <div id="walk">
+    <canvas id="gl"></canvas>
+    <div id="pins"></div>
+    <div class="hud-top">
+      <div class="titles">
+        <div class="city" id="hudCity"></div>
+        <div class="stop" id="hudStop"></div>
+        <div class="count" id="hudCount"></div>
+      </div>
+      <button class="hud-btn" id="creditsBtn">Credits</button>
+      <button class="hud-btn" id="exitBtn">Cities</button>
+    </div>
+    <div id="fact"><button class="close" id="factClose">&times;</button><h3 id="factTitle"></h3><p id="factText"></p></div>
+    <div class="hud-bottom">
+      <button class="walk-btn" id="prevBtn">&larr; Walk back<small id="prevName"></small></button>
+      <div class="dots" id="dots"></div>
+      <button class="walk-btn" id="nextBtn">Walk on &rarr;<small id="nextName"></small></button>
+    </div>
+    <div id="loading"><div class="ring"></div><div class="txt" id="loadingTxt">Loading the street&hellip;</div></div>
+    <div id="credits">
+      <h2>Photo credits</h2>
+      <div id="creditsBody"></div>
+      <button class="hud-btn" id="creditsClose" style="margin-top:10px">Back to the walk</button>
+    </div>
+  </div>
+
+</div>
+<script>
+"use strict";
+/* ============================================================
+   City Walker, Stage 1 proof.
+   Real equirectangular panoramas rendered with a small custom
+   WebGL shader. No libraries. Data lives in CITIES below:
+   a city is a route of stops; a stop is one panorama plus
+   fact pins placed by yaw/pitch (degrees; yaw 0 = panorama
+   center, increasing to the right as you look).
+   ============================================================ */
+var CITIES = [
+  {
+    id:"paris", name:"Paris", country:"France",
+    line:"Notre-Dame to the Eiffel Tower, through a Paris day.",
+    cover:"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Pont_de_Bir-Hakeim_and_the_Eiffel_Tower%2C_April_2007.jpg/1280px-Pont_de_Bir-Hakeim_and_the_Eiffel_Tower%2C_April_2007.jpg",
+    stops:[
+      {
+        name:"Notre-Dame Parvis", heading:-10,
+        img:"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Panorama_Notre-Dame_de_Paris.jpg/3840px-Panorama_Notre-Dame_de_Paris.jpg",
+        credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Panorama_Notre-Dame_de_Paris.jpg">Alexandre Duret-Lutz</a>, CC BY-SA 2.0, via Wikimedia Commons.',
+        facts:[
+          { yaw:-10, pitch:9, title:"Notre-Dame Cathedral",
+            text:"Construction began in 1163, and the twin towers, each 69 metres tall, were finished around 1250. The 2019 fire destroyed the spire and roof. After a five-year restoration, the cathedral reopened in December 2024." },
+          { yaw:-2, pitch:-20, title:"Point Zéro",
+            text:"A bronze star set into the pavement of this square marks Point Zéro, the spot from which every distance in France is officially measured. You are standing at the centre of the country's map." }
+        ]
+      },
+      {
+        name:"Place Dauphine", heading:0,
+        img:"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Place_Dauphine%2C_Paris_November_2011.jpg/3840px-Place_Dauphine%2C_Paris_November_2011.jpg",
+        credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Place_Dauphine,_Paris_November_2011.jpg">Alexandre Duret-Lutz</a>, CC BY-SA 2.0, via Wikimedia Commons.',
+        facts:[
+          { yaw:-68, pitch:6, title:"Place Dauphine",
+            text:"Laid out in 1607 under Henri IV and named for the Dauphin, the future Louis XIII. It is one of the oldest planned squares in Paris, and its uniform facades were the city's first attempt at regulated, matching architecture." },
+          { yaw:73, pitch:4, title:"No. 15",
+            text:"Film stars Simone Signoret and Yves Montand lived at No. 15 for decades. The square is still residential, and famously quiet, despite sitting in the middle of the city on Île de la Cité." }
+        ]
+      },
+      {
+        name:"Square du Vert-Galant", heading:-50,
+        img:"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Square_du_Vert-Galant_panosphere.jpg/3840px-Square_du_Vert-Galant_panosphere.jpg",
+        credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Square_du_Vert-Galant_panosphere.jpg">Daniel Kraft</a>, CC BY-SA 3.0, via Wikimedia Commons.',
+        facts:[
+          { yaw:-62, pitch:4, title:"Institut de France",
+            text:"The domed building across the Seine is the Institut de France, home of the Académie française, guardian of the French language since 1635. The bridge beside you is Pont Neuf, built 1578 to 1607. Despite its name, New Bridge, it is the oldest standing bridge in Paris." },
+          { yaw:143, pitch:0, title:"Square du Vert-Galant",
+            text:"This park sits at the western tip of Île de la Cité, named for Henri IV, nicknamed le Vert-Galant. In 1314 Jacques de Molay, last Grand Master of the Knights Templar, was burned at this spot." }
+        ]
+      },
+      {
+        name:"Louvre, Cour Napoléon", heading:-55,
+        img:"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Louvre_panosphere_20200303.jpg/3840px-Louvre_panosphere_20200303.jpg",
+        credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Louvre_panosphere_20200303.jpg">Daniel Kraft</a>, CC BY-SA 3.0, via Wikimedia Commons.',
+        facts:[
+          { yaw:34, pitch:5, title:"The Louvre",
+            text:"Begun in 1190 as a fortress, it became a royal palace, then in 1793, during the Revolution, a public museum. It is now the most visited museum in the world. Look toward the sun and you can spot I. M. Pei's glass pyramid of 1989, the museum entrance." },
+          { yaw:-96, pitch:6, title:"Arc de Triomphe du Carrousel",
+            text:"This small triumphal arch, built 1806 to 1808, celebrates Napoleon's victories. It stands on the historic axis of Paris, the great line that runs through the Tuileries gardens and up the Champs-Élysées to the Arc de Triomphe." }
+        ]
+      },
+      {
+        name:"Place Vendôme", heading:46,
+        img:"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Place_Vend%C3%B4me%2C_Paris_March_2007.jpg/3840px-Place_Vend%C3%B4me%2C_Paris_March_2007.jpg",
+        credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Place_Vend%C3%B4me,_Paris_March_2007.jpg">Alexandre Duret-Lutz</a>, CC BY-SA 2.0, via Wikimedia Commons.',
+        facts:[
+          { yaw:46, pitch:14, title:"The Vendôme Column",
+            text:"Raised in 1810 to celebrate Napoleon's victory at Austerlitz and modeled on Trajan's Column in Rome. Tradition says it was cast from some 1,200 captured enemy cannons." },
+          { yaw:143, pitch:5, title:"The Ritz Paris",
+            text:"These uniform facades, built 1699 to 1720, went up first as a royal front, with the houses sold behind them afterward. No. 15 is the Ritz, opened in 1898. Coco Chanel lived there for more than 30 years." }
+        ]
+      },
+      {
+        name:"Place de la Concorde", heading:-18,
+        img:"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Place_de_la_Concorde%2C_Paris_March_2007.jpg/3840px-Place_de_la_Concorde%2C_Paris_March_2007.jpg",
+        credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Place_de_la_Concorde,_Paris_March_2007.jpg">Alexandre Duret-Lutz</a>, CC BY-SA 2.0, via Wikimedia Commons.',
+        facts:[
+          { yaw:-48, pitch:10, title:"The Luxor Obelisk",
+            text:"This obelisk is 3,300 years old, carved for Ramesses II and given to France by Egypt. It was raised here in 1836, on the spot where the guillotine stood during the Revolution. Louis XVI and Marie Antoinette were executed on this square in 1793." },
+          { yaw:6, pitch:8, title:"The Fountains",
+            text:"You are standing at one of the square's two great fountains, built 1836 to 1840 and themed on the rivers and seas of France. At about 8.6 hectares, Place de la Concorde is the largest square in Paris." }
+        ]
+      },
+      {
+        name:"Pont de Bir-Hakeim", heading:-96,
+        img:"https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Pont_de_Bir-Hakeim_and_the_Eiffel_Tower%2C_April_2007.jpg/3840px-Pont_de_Bir-Hakeim_and_the_Eiffel_Tower%2C_April_2007.jpg",
+        credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Pont_de_Bir-Hakeim_and_the_Eiffel_Tower,_April_2007.jpg">Alexandre Duret-Lutz</a>, CC BY-SA 2.0, via Wikimedia Commons.',
+        facts:[
+          { yaw:-96, pitch:7, title:"The Eiffel Tower",
+            text:"Built for the 1889 World's Fair and meant to be temporary, it was the tallest structure in the world until 1930. With its antennas it stands 330 metres. Dawn is when Parisians get it to themselves." },
+          { yaw:73, pitch:8, title:"Pont de Bir-Hakeim",
+            text:"A double-deck bridge from 1903 to 1905: road below, Métro line 6 above. It was renamed in 1948 for a Free French battle in Libya. This is the end of the walk. The river, the tower, and the first light." }
+        ]
+      }
+    ]
+  },
+  { id:"kyoto", name:"Kyoto", country:"Japan", line:"Temple gates, bamboo, and seventeen centuries of quiet.", soon:true },
+  { id:"rome", name:"Rome", country:"Italy", line:"Two thousand years standing in one view.", soon:true }
+];
+
+/* ---------- Picker ---------- */
+var pickerEl = document.getElementById("picker");
+var walkEl = document.getElementById("walk");
+var cityListEl = document.getElementById("cityList");
+CITIES.forEach(function(c){
+  var card = document.createElement("div");
+  card.className = "city-card" + (c.soon ? " soon" : "");
+  var cover = c.cover || (c.stops && c.stops[0] && c.stops[0].img);
+  card.innerHTML =
+    (cover ? '<img alt="" src="' + cover + '">' : "") +
+    '<div class="shade"></div>' +
+    '<div class="tag">' + (c.soon ? "Coming next" : "Walk it") + "</div>" +
+    '<div class="meta"><div class="name">' + c.name + '</div>' +
+    '<div class="line">' + c.country + " &middot; " + c.line + "</div></div>";
+  if (!c.soon) card.addEventListener("click", function(){ enterCity(c); });
+  cityListEl.appendChild(card);
+});
+
+/* ---------- WebGL panorama renderer ---------- */
+var canvas = document.getElementById("gl");
+var gl = canvas.getContext("webgl", { antialias:false, alpha:false }) ||
+         canvas.getContext("experimental-webgl");
+var prog, uYaw, uPitch, uFov, uAspect, uMix, uTexA, uTexB;
+var texA = null, texB = null;
+function makeShader(type, src){
+  var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function initGL(){
+  var vs = "attribute vec2 p; varying vec2 v; void main(){ v=p; gl_Position=vec4(p,0.0,1.0); }";
+  var fs = [
+    "precision highp float;",
+    "varying vec2 v;",
+    "uniform sampler2D texA; uniform sampler2D texB;",
+    "uniform float yaw; uniform float pitch; uniform float fov; uniform float aspect; uniform float mixAmt;",
+    "void main(){",
+    "  float t = tan(fov*0.5);",
+    "  vec3 dir = normalize(vec3(v.x*aspect*t, v.y*t, -1.0));",
+    "  float cp = cos(pitch), sp = sin(pitch);",
+    "  dir = vec3(dir.x, cp*dir.y - sp*dir.z, sp*dir.y + cp*dir.z);",
+    "  float cy = cos(yaw), sy = sin(yaw);",
+    "  dir = vec3(cy*dir.x - sy*dir.z, dir.y, sy*dir.x + cy*dir.z);",
+    "  float u = atan(dir.x, -dir.z) / 6.2831853 + 0.5;",
+    "  float w = 0.5 - asin(clamp(dir.y,-1.0,1.0)) / 3.14159265;",
+    "  vec2 uv = vec2(u, w);",
+    "  vec3 a = texture2D(texA, uv).rgb;",
+    "  vec3 b = texture2D(texB, uv).rgb;",
+    "  gl_FragColor = vec4(mix(a, b, mixAmt), 1.0);",
+    "}"
+  ].join("\n");
+  prog = gl.createProgram();
+  gl.attachShader(prog, makeShader(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, makeShader(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  var buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  var loc = gl.getAttribLocation(prog, "p");
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  uYaw = gl.getUniformLocation(prog, "yaw");
+  uPitch = gl.getUniformLocation(prog, "pitch");
+  uFov = gl.getUniformLocation(prog, "fov");
+  uAspect = gl.getUniformLocation(prog, "aspect");
+  uMix = gl.getUniformLocation(prog, "mixAmt");
+  uTexA = gl.getUniformLocation(prog, "texA");
+  uTexB = gl.getUniformLocation(prog, "texB");
+  gl.uniform1i(uTexA, 0); gl.uniform1i(uTexB, 1);
+  texA = gl.createTexture(); texB = gl.createTexture();
+  [texA, texB].forEach(function(tx){
+    gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+      new Uint8Array([10,14,20,255]));
+  });
+}
+function uploadTexture(tx, img){
+  gl.bindTexture(gl.TEXTURE_2D, tx);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+}
+function resize(){
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+  if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+}
+window.addEventListener("resize", resize);
+
+/* ---------- Walk state ---------- */
+var city = null, stopIdx = 0;
+var yaw = 0, pitch = 0, fov = 1.25;            /* radians; fov is vertical */
+var yawVel = 0, pitchVel = 0;
+var mixAmt = 0, fading = false, fadeStart = 0, fadeDur = 650;
+var yawFrom = 0, yawTo = 0, fovFrom = 1.25;
+var imgCache = {};                              /* url -> HTMLImageElement (loaded) */
+var reducedMotion = false;
+try { reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+
+var hudCity = document.getElementById("hudCity");
+var hudStop = document.getElementById("hudStop");
+var hudCount = document.getElementById("hudCount");
+var prevBtn = document.getElementById("prevBtn");
+var nextBtn = document.getElementById("nextBtn");
+var prevName = document.getElementById("prevName");
+var nextName = document.getElementById("nextName");
+var dotsEl = document.getElementById("dots");
+var pinsEl = document.getElementById("pins");
+var factEl = document.getElementById("fact");
+var loadingEl = document.getElementById("loading");
+var loadingTxt = document.getElementById("loadingTxt");
+
+function loadImage(url){
+  return new Promise(function(resolve, reject){
+    if (imgCache[url]) return resolve(imgCache[url]);
+    var img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = function(){ imgCache[url] = img; resolve(img); };
+    img.onerror = function(){ reject(new Error("image failed: " + url)); };
+    img.src = url;
+  });
+}
+function showLoading(on, txt){
+  loadingEl.style.display = on ? "flex" : "none";
+  if (txt) loadingTxt.textContent = txt;
+}
+function deg(d){ return d * Math.PI / 180; }
+
+function enterCity(c){
+  city = c; stopIdx = 0;
+  pickerEl.style.display = "none";
+  walkEl.style.display = "block";
+  if (!gl) { showLoading(true, "This device could not start the 3D view."); return; }
+  if (!prog) initGL();
+  resize();
+  goToStop(0, true);
+  requestAnimationFrame(frame);
+}
+function exitCity(){
+  walkEl.style.display = "none";
+  pickerEl.style.display = "block";
+  city = null;
+  hideFact();
+}
+document.getElementById("exitBtn").addEventListener("click", exitCity);
+
+function updateHud(){
+  var stop = city.stops[stopIdx];
+  hudCity.textContent = city.name + " · " + city.country;
+  hudStop.textContent = stop.name;
+  hudCount.textContent = "Stop " + (stopIdx + 1) + " of " + city.stops.length;
+  prevBtn.disabled = stopIdx === 0;
+  nextBtn.disabled = stopIdx === city.stops.length - 1;
+  prevName.textContent = stopIdx > 0 ? city.stops[stopIdx - 1].name : "";
+  nextName.textContent = stopIdx < city.stops.length - 1 ? city.stops[stopIdx + 1].name : "";
+  dotsEl.innerHTML = "";
+  city.stops.forEach(function(_, i){
+    var s = document.createElement("span");
+    if (i === stopIdx) s.className = "on";
+    dotsEl.appendChild(s);
+  });
+  buildPins();
+}
+function buildPins(){
+  pinsEl.innerHTML = "";
+  var stop = city.stops[stopIdx];
+  (stop.facts || []).forEach(function(f){
+    var pin = document.createElement("div");
+    pin.className = "pin";
+    pin.textContent = "i";
+    pin._fact = f;
+    pin.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      showFact(f);
+    });
+    pinsEl.appendChild(pin);
+  });
+}
+function showFact(f){
+  document.getElementById("factTitle").textContent = f.title;
+  document.getElementById("factText").textContent = f.text;
+  factEl.style.display = "block";
+}
+function hideFact(){ factEl.style.display = "none"; }
+document.getElementById("factClose").addEventListener("click", hideFact);
+
+function goToStop(idx, instant){
+  var stop = city.stops[idx];
+  hideFact();
+  showLoading(true, "Loading " + stop.name + "…");
+  loadImage(stop.img).then(function(img){
+    showLoading(false);
+    stopIdx = idx;
+    if (instant || reducedMotion){
+      uploadTexture(texA, img);
+      uploadTexture(texB, img);
+      mixAmt = 0; fading = false;
+      yaw = deg(stop.heading || 0); pitch = deg(stop.pitch || 0); fov = 1.25;
+      yawVel = pitchVel = 0;
+    } else {
+      /* Crossfade with a gentle push-in, easing the view toward the
+         stop's heading so you arrive facing the point of interest. */
+      uploadTexture(texB, img);
+      fading = true; fadeStart = performance.now();
+      yawFrom = yaw;
+      var target = deg(stop.heading || 0);
+      var d = target - yaw;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      yawTo = yaw + d;
+      fovFrom = fov;
+    }
+    updateHud();
+    /* Preload neighbours so walking feels instant. */
+    [idx - 1, idx + 1].forEach(function(i){
+      if (i >= 0 && i < city.stops.length) loadImage(city.stops[i].img).catch(function(){});
+    });
+  }).catch(function(){
+    showLoading(true, "That view could not load. Check the connection and tap Walk again.");
+  });
+}
+prevBtn.addEventListener("click", function(){ if (stopIdx > 0) goToStop(stopIdx - 1); });
+nextBtn.addEventListener("click", function(){ if (stopIdx < city.stops.length - 1) goToStop(stopIdx + 1); });
+
+/* ---------- Credits ---------- */
+var creditsEl = document.getElementById("credits");
+document.getElementById("creditsBtn").addEventListener("click", function(){
+  var body = document.getElementById("creditsBody");
+  body.innerHTML = "";
+  city.stops.forEach(function(s){
+    var p = document.createElement("p");
+    p.innerHTML = "<strong>" + s.name + "</strong><br>" + (s.credit || "");
+    body.appendChild(p);
+  });
+  creditsEl.style.display = "block";
+});
+document.getElementById("creditsClose").addEventListener("click", function(){
+  creditsEl.style.display = "none";
+});
+
+/* ---------- Look controls: drag, inertia, pinch, wheel ---------- */
+var pointers = {};
+var lastX = 0, lastY = 0, pinchDist = 0, dragging = false;
+canvas.addEventListener("pointerdown", function(e){
+  canvas.setPointerCapture(e.pointerId);
+  pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+  lastX = e.clientX; lastY = e.clientY;
+  dragging = true; yawVel = pitchVel = 0;
+  hideFact();
+});
+canvas.addEventListener("pointermove", function(e){
+  if (!pointers[e.pointerId]) return;
+  pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+  var ids = Object.keys(pointers);
+  if (ids.length === 2){
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    var d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinchDist > 0){
+      fov = Math.min(1.65, Math.max(0.55, fov * pinchDist / d));
+    }
+    pinchDist = d;
+    lastX = e.clientX; lastY = e.clientY;
+    return;
+  }
+  var dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  var k = fov / Math.max(1, canvas.clientHeight);
+  yaw -= dx * k;               /* drag right, view turns left: grab-the-world */
+  pitch += dy * k;
+  pitch = Math.min(1.35, Math.max(-1.35, pitch));
+  yawVel = -dx * k; pitchVel = dy * k;
+});
+function endPointer(e){
+  delete pointers[e.pointerId];
+  if (Object.keys(pointers).length < 2) pinchDist = 0;
+  if (Object.keys(pointers).length === 0) dragging = false;
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("wheel", function(e){
+  e.preventDefault();
+  fov = Math.min(1.65, Math.max(0.55, fov * (e.deltaY > 0 ? 1.08 : 0.92)));
+}, { passive: false });
+
+/* ---------- Frame loop ---------- */
+function frame(now){
+  if (!city) return;
+  requestAnimationFrame(frame);
+  if (!dragging && !reducedMotion){
+    yaw += yawVel; pitch += pitchVel;
+    pitch = Math.min(1.35, Math.max(-1.35, pitch));
+    yawVel *= 0.92; pitchVel *= 0.92;
+    if (Math.abs(yawVel) < 0.00001) yawVel = 0;
+    if (Math.abs(pitchVel) < 0.00001) pitchVel = 0;
+  }
+  if (fading){
+    var t = Math.min(1, (now - fadeStart) / fadeDur);
+    var e = t * t * (3 - 2 * t);
+    mixAmt = e;
+    yaw = yawFrom + (yawTo - yawFrom) * e;
+    fov = fovFrom + (1.25 - fovFrom) * e - Math.sin(e * Math.PI) * 0.16;
+    if (t >= 1){
+      fading = false; mixAmt = 0;
+      /* B becomes the new A for the next walk. */
+      var stop = city.stops[stopIdx];
+      if (imgCache[stop.img]) uploadTexture(texA, imgCache[stop.img]);
+    }
+  }
+  var aspect = canvas.width / Math.max(1, canvas.height);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texA);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texB);
+  gl.uniform1f(uYaw, yaw);
+  gl.uniform1f(uPitch, pitch);
+  gl.uniform1f(uFov, fov);
+  gl.uniform1f(uAspect, aspect);
+  gl.uniform1f(uMix, mixAmt);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  placePins(aspect);
+}
+function placePins(aspect){
+  var stop = city.stops[stopIdx];
+  var pins = pinsEl.children;
+  var t = Math.tan(fov / 2);
+  var cp = Math.cos(pitch), sp = Math.sin(pitch);
+  var cy = Math.cos(yaw), sy = Math.sin(yaw);
+  for (var i = 0; i < pins.length; i++){
+    var f = pins[i]._fact;
+    var fy = deg(f.yaw), fp = deg(f.pitch || 0);
+    /* Direction of the pin in world space (same convention as shader). */
+    var dx = Math.sin(fy) * Math.cos(fp);
+    var dy = Math.sin(fp);
+    var dz = -Math.cos(fy) * Math.cos(fp);
+    /* Inverse-rotate into camera space: undo yaw, then pitch. */
+    var x1 = cy * dx + sy * dz;
+    var z1 = -sy * dx + cy * dz;
+    var y2 = cp * dy + sp * z1;
+    var z2 = -sp * dy + cp * z1;
+    if (z2 > -0.05){ pins[i].style.opacity = "0"; pins[i].style.pointerEvents = "none"; continue; }
+    var nx = (x1 / -z2) / (aspect * t);
+    var ny = (y2 / -z2) / t;
+    if (Math.abs(nx) > 1.05 || Math.abs(ny) > 1.05){
+      pins[i].style.opacity = "0"; pins[i].style.pointerEvents = "none"; continue;
+    }
+    pins[i].style.opacity = "1";
+    pins[i].style.pointerEvents = "auto";
+    pins[i].style.left = ((nx * 0.5 + 0.5) * canvas.clientWidth) + "px";
+    pins[i].style.top = ((0.5 - ny * 0.5) * canvas.clientHeight) + "px";
+  }
+}
+</script>
+</body>
+</html>
