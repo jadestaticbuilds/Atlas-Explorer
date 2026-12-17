@@ -107,6 +107,10 @@
   #compass{position:absolute;top:calc(64px + env(safe-area-inset-top));right:14px;z-index:8;width:44px;height:44px;border-radius:50%;background:rgba(7,10,16,.55);border:1px solid rgba(255,255,255,.22);color:#e9c87e;font-size:11px;display:flex;align-items:center;justify-content:center;pointer-events:none}
   .city-card .visited{position:absolute;top:10px;left:10px;z-index:2;background:rgba(7,10,16,.65);color:#9fd8a8;border:1px solid rgba(159,216,168,.5);border-radius:999px;padding:3px 9px;font-size:11px;letter-spacing:.05em}
   .map-pin.visited .dot{background:#9fd8a8}
+  #timeWrap{position:absolute;left:14px;right:14px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:8;display:none;align-items:center;gap:10px;background:rgba(7,10,16,.55);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:8px 14px}
+  #timeWrap span{font-size:12px;color:#e9c87e;white-space:nowrap;letter-spacing:.04em}
+  #timeWrap input{flex:1;accent-color:#d8a94e;height:22px}
+  #timeImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;z-index:3}
 
   /* Loading + credits */
   #loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(5,8,13,.55);z-index:9}
@@ -156,6 +160,8 @@
     <canvas id="gl"></canvas>
     <div id="pins"></div>
     <div id="compass">N</div>
+    <img id="timeImg" alt="">
+    <div id="timeWrap"><span id="timeThen"></span><input type="range" id="timeSlider" min="0" max="100" value="100" aria-label="Timeline, drag to travel in time"><span>Today</span></div>
     <div class="hud-top">
       <div class="titles">
         <div class="city" id="hudCity"></div>
@@ -8432,6 +8438,7 @@ function updateHud(){
   buildPins();
 }
 function buildPins(){
+  setupTimeline();
   pinsEl.innerHTML = "";
   var stop = city.stops[stopIdx];
   (stop.facts || []).forEach(function(f){
@@ -9511,6 +9518,31 @@ var Sound = (function(){
 
   return { setScene: setScene, unlock: unlock };
 })();
+
+/* ---------- Timeline slider: drag to stand in the past ---------- */
+var timeWrap = document.getElementById("timeWrap");
+var timeImg = document.getElementById("timeImg");
+var timeSlider = document.getElementById("timeSlider");
+var timeThen = document.getElementById("timeThen");
+function setupTimeline(){
+  var stop = city && city.stops[stopIdx];
+  var era = null;
+  if (stop && stop.facts) for (var i = 0; i < stop.facts.length && !era; i++){
+    var es = stop.facts[i].eras || [];
+    if (es.length) era = es[0];
+  }
+  timeSlider.value = 100;
+  timeImg.style.opacity = 0;
+  if (!era){ timeWrap.style.display = "none"; timeImg.removeAttribute("src"); return; }
+  timeThen.textContent = era.era;
+  timeImg.src = era.img;
+  timeWrap.style.display = "flex";
+}
+timeSlider.addEventListener("input", function(){
+  var v = timeSlider.value / 100; /* 1 = today, 0 = then */
+  timeImg.style.opacity = (1 - v) * 0.96;
+  timeThen.style.fontWeight = v < 0.5 ? "700" : "400";
+});
 
 /* ---------- Add your own place ---------- */
 (function(){
