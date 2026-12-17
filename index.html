@@ -115,6 +115,7 @@
   #timeWrap span{font-size:12px;color:#e9c87e;white-space:nowrap;letter-spacing:.04em}
   #timeWrap input{flex:1;accent-color:#d8a94e;height:36px}
   #timeImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;z-index:3}
+  #timeChip{position:absolute;left:50%;transform:translateX(-50%);top:calc(76px + env(safe-area-inset-top));z-index:8;background:rgba(7,10,16,.62);border:1px solid rgba(233,200,126,.45);border-radius:999px;padding:6px 14px;font-size:12px;color:#f2e7cf;letter-spacing:.03em;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .2s}
 
   /* Loading + credits */
   #loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(5,8,13,.55);z-index:9}
@@ -165,6 +166,7 @@
     <div id="pins"></div>
     <div id="compass" title="View heading">N</div>
     <img id="timeImg" alt="">
+    <div id="timeChip"></div>
     <div id="timeWrap"><span id="timeThen"></span><input type="range" id="timeSlider" min="0" max="100" value="100" aria-label="Timeline, drag to travel in time"><span>Today</span></div>
     <div class="hud-top">
       <div class="titles">
@@ -10706,8 +10708,8 @@ function placePins(aspect){
     if (Math.abs(nx) > 1.05 || Math.abs(ny) > 1.05){
       pins[i].style.opacity = "0"; pins[i].style.pointerEvents = "none"; continue;
     }
-    pins[i].style.opacity = "1";
-    pins[i].style.pointerEvents = "auto";
+    pins[i].style.opacity = String(1 - eraMix);
+    pins[i].style.pointerEvents = eraMix > 0.15 ? "none" : "auto";
     pins[i].style.left = ((nx * 0.5 + 0.5) * canvas.clientWidth) + "px";
     pins[i].style.top = ((0.5 - ny * 0.5) * canvas.clientHeight) + "px";
   }
@@ -11602,6 +11604,8 @@ var timeWrap = document.getElementById("timeWrap");
 var timeImg = document.getElementById("timeImg");
 var timeSlider = document.getElementById("timeSlider");
 var timeThen = document.getElementById("timeThen");
+var timeChip = document.getElementById("timeChip");
+var eraMix = 0;
 function setupTimeline(){
   var stop = city && city.stops[stopIdx];
   var era = null;
@@ -11610,15 +11614,21 @@ function setupTimeline(){
     if (es.length) era = es[0];
   }
   timeSlider.value = 100;
+  eraMix = 0;
   timeImg.style.opacity = 0;
+  timeChip.style.opacity = 0;
   if (!era){ timeWrap.style.display = "none"; timeImg.removeAttribute("src"); return; }
   timeThen.textContent = era.era;
+  var yr = parseInt((era.era.match(/\d{3,4}/) || ["0"])[0], 10);
+  timeChip.textContent = era.era + " \u00b7 " + (yr && yr < 1839 ? "artwork of the era" : "photograph of the era");
   timeImg.src = era.img;
   timeWrap.style.display = "flex";
 }
 timeSlider.addEventListener("input", function(){
   var v = timeSlider.value / 100; /* 1 = today, 0 = then */
-  timeImg.style.opacity = (1 - v) * 0.96;
+  eraMix = 1 - v;
+  timeImg.style.opacity = eraMix * 0.96;
+  timeChip.style.opacity = eraMix > 0.15 ? Math.min(1, eraMix * 1.6) : 0;
   timeThen.style.fontWeight = v < 0.5 ? "700" : "400";
 });
 
