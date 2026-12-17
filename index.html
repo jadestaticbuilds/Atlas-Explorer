@@ -88,6 +88,10 @@
   .era-credit{font-size:10.5px;color:#7d8fa3;margin-top:5px;line-height:1.4}
   .era-credit a{color:#a9bccd}
   .era-hint{text-align:center;color:#7d8fa3;font-size:11.5px;letter-spacing:.06em;margin-top:2px}
+  .era-fadewrap{position:relative}
+  .era-fadewrap img.now{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
+  .era-fadebar{display:flex;align-items:center;gap:8px;padding:7px 11px 2px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#a9bccd}
+  .era-fadebar input{flex:1;accent-color:#d8a94e;height:22px}
 
   /* Loading + credits */
   #loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(5,8,13,.55);z-index:9}
@@ -8393,14 +8397,38 @@ function showFact(f){
   var eras = f.eras || [];
   strip.className = "era-strip" + (eras.length === 1 ? " single" : "");
   strip.style.display = eras.length ? "flex" : "none";
-  eras.forEach(function(e){
+  eras.forEach(function(e, ei){
     var card = document.createElement("div");
     card.className = "era-card";
     var img = document.createElement("img");
     img.alt = e.caption || "";
     img.loading = "lazy";
     img.src = e.img;
-    card.appendChild(img);
+    if (ei === 0 && eras.length > 1){
+      /* Then-and-now fade: oldest era crossfades to the newest. */
+      var wrap = document.createElement("div");
+      wrap.className = "era-fadewrap";
+      wrap.appendChild(img);
+      var now = document.createElement("img");
+      now.className = "now";
+      now.alt = eras[eras.length - 1].caption || "";
+      now.loading = "lazy";
+      now.src = eras[eras.length - 1].img;
+      wrap.appendChild(now);
+      card.appendChild(wrap);
+      var bar = document.createElement("div");
+      bar.className = "era-fadebar";
+      var thenL = document.createElement("span"); thenL.textContent = e.era;
+      var slider = document.createElement("input");
+      slider.type = "range"; slider.min = "0"; slider.max = "100"; slider.value = "0";
+      slider.setAttribute("aria-label", "Fade from " + e.era + " to " + eras[eras.length - 1].era);
+      slider.addEventListener("input", function(){ now.style.opacity = slider.value / 100; });
+      var nowL = document.createElement("span"); nowL.textContent = eras[eras.length - 1].era;
+      bar.appendChild(thenL); bar.appendChild(slider); bar.appendChild(nowL);
+      card.appendChild(bar);
+    } else {
+      card.appendChild(img);
+    }
     var meta = document.createElement("div");
     meta.className = "era-meta";
     var label = document.createElement("span");
@@ -8426,7 +8454,7 @@ function showFact(f){
     card.appendChild(meta);
     strip.appendChild(card);
   });
-  hint.textContent = eras.length > 1 ? "Swipe through the eras · " + eras.length + " pictures" : "";
+  hint.textContent = eras.length > 1 ? "Drag the slider to fade then to now · swipe for " + eras.length + " pictures" : "";
   factEl.style.display = "block";
   factEl.scrollTop = 0;
   strip.scrollLeft = 0;
