@@ -9792,7 +9792,33 @@ var factEl = document.getElementById("fact");
 var loadingEl = document.getElementById("loading");
 var loadingTxt = document.getElementById("loadingTxt");
 
+/* Adaptive resolution: capable phones get full-res panoramas, others 3840. */
+var CW_FULLRES = (function(){
+  try {
+    var cv = document.createElement("canvas");
+    var g = cv.getContext("webgl") || cv.getContext("experimental-webgl");
+    if (!g) return false;
+    var maxTex = g.getParameter(g.MAX_TEXTURE_SIZE);
+    var mem = navigator.deviceMemory || 8; /* iOS does not expose it; assume capable */
+    return maxTex >= 8192 && mem >= 4;
+  } catch(e){ return false; }
+})();
+function cwFullUrl(url){
+  if (!CW_FULLRES) return url;
+  var m = url.match(/^https:\/\/thumb\.wikimedia\.org\/wikipedia\/commons\/thumb\/(.+\.(?:jpg|jpeg|png))\/3840px-[^/]+$/i);
+  if (m) return "https://upload.wikimedia.org/wikipedia/commons/" + m[1];
+  if (/jadestaticbuilds\.github\.io\/Atlas-Explorer\/[a-z0-9-]+\.jpg$/.test(url))
+    return url.replace(/\.jpg$/, "-8192.jpg");
+  return url;
+}
 function loadImage(url){
+  var full = cwFullUrl(url);
+  if (full !== url){
+    return loadImageRaw(full).catch(function(){ return loadImageRaw(url); });
+  }
+  return loadImageRaw(url);
+}
+function loadImageRaw(url){
   return new Promise(function(resolve, reject){
     if (imgCache[url]){ imgCacheOrder = imgCacheOrder.filter(function(u){ return u !== url; }); imgCacheOrder.push(url); return resolve(imgCache[url]); }
     var img = new Image();
