@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>City Walker</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -131,7 +131,7 @@
     <div class="kicker">A walking tour</div>
     <h1>City Walker</h1>
     <div class="sub">Stand in real streets. Look around. Learn what you are seeing.</div>
-    <div class="picker-toggle"><button id="togMap" class="on">Map</button><button id="togList">List</button></div>
+    <div class="picker-toggle"><button id="togMap" class="on" aria-pressed="true">Map</button><button id="togList" aria-pressed="false">List</button></div>
     <div id="mapView">
       <div class="map-frame" id="worldMap"><img class="map-img" alt="" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/BlankMap-World-Equirectangular.svg/1280px-BlankMap-World-Equirectangular.svg.png"></div>
       <div class="map-frame inset" id="europeMap"><img class="map-img" alt="" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/BlankMap-World-Equirectangular.svg/1920px-BlankMap-World-Equirectangular.svg.png"><div class="map-cap">Europe</div></div>
@@ -157,9 +157,9 @@
   </div>
 
   <div id="walk">
-    <canvas id="gl"></canvas>
+    <canvas id="gl" tabindex="0" role="application" aria-label="Panorama. Arrow keys look around, plus and minus zoom."></canvas>
     <div id="pins"></div>
-    <div id="compass">N</div>
+    <div id="compass" title="View heading">N</div>
     <img id="timeImg" alt="">
     <div id="timeWrap"><span id="timeThen"></span><input type="range" id="timeSlider" min="0" max="100" value="100" aria-label="Timeline, drag to travel in time"><span>Today</span></div>
     <div class="hud-top">
@@ -172,7 +172,7 @@
       <button class="hud-btn" id="creditsBtn">Credits</button>
       <button class="hud-btn" id="exitBtn">Cities</button>
     </div>
-    <div id="fact"><button class="close" id="factClose">&times;</button><h3 id="factTitle"></h3><div class="era-strip" id="factEras"></div><div class="era-hint" id="factEraHint"></div><p id="factText"></p></div>
+    <div id="fact"><button class="close" id="factClose" aria-label="Close fact card">&times;</button><h3 id="factTitle"></h3><div class="era-strip" id="factEras"></div><div class="era-hint" id="factEraHint"></div><p id="factText"></p></div>
     <div class="hud-bottom">
       <button class="walk-btn" id="prevBtn">&larr; Walk back<small id="prevName"></small></button>
       <div class="dots" id="dots"></div>
@@ -9611,7 +9611,8 @@ var CITIES = [
 
 /* ---------- Personal layer + visited (local to this device) ---------- */
 var CW_VISITED = {};
-try { CW_VISITED = JSON.parse(localStorage.getItem("cw-visited") || "{}"); } catch(e){}
+try { CW_VISITED = JSON.parse(localStorage.getItem("cw-visited") || "{}") || {}; } catch(e){ CW_VISITED = {}; }
+if (typeof CW_VISITED !== "object") CW_VISITED = {};
 function cwMarkVisited(id){
   if (CW_VISITED[id]) return;
   CW_VISITED[id] = 1;
@@ -9641,17 +9642,33 @@ CITIES.forEach(function(c){
     '<div class="shade"></div>' +
     '<div class="tag">' + (c.soon ? "Coming next" : c.mine ? "Yours" : "Walk it") + "</div>" +
     (CW_VISITED[c.id] ? '<div class="visited">Walked</div>' : "") +
-    '<div class="meta"><div class="name">' + c.name + '</div>' +
-    '<div class="line">' + c.country + " &middot; " + c.line + "</div></div>";
+    '<div class="meta"><div class="name"></div><div class="line"></div></div>';
+  card.querySelector(".name").textContent = c.name;
+  card.querySelector(".line").textContent = c.country + " · " + c.line;
   if (!c.soon){ card.addEventListener("click", function(){ enterCity(c); }); keyActivate(card, "Walk " + c.name, function(){ enterCity(c); }); }
   cityListEl.appendChild(card);
 });
+window.cwAddCard = function(c){
+  var card = document.createElement("div");
+  card.className = "city-card";
+  var cover = c.cover || (c.stops && c.stops[0] && c.stops[0].img);
+  card.innerHTML = (cover ? '<img alt="" loading="lazy">' : "") +
+    '<div class="shade"></div><div class="tag">Yours</div>' +
+    '<div class="meta"><div class="name"></div><div class="line"></div></div>';
+  if (cover) card.querySelector("img").src = cover;
+  card.querySelector(".name").textContent = c.name;
+  card.querySelector(".line").textContent = c.country + " · " + c.line;
+  card.addEventListener("click", function(){ enterCity(c); });
+  keyActivate(card, "Walk " + c.name, function(){ enterCity(c); });
+  cityListEl.appendChild(card);
+};
 /* Map pins: world frame (dot + label outside Europe) and Europe inset (labelled) */
 function mapPin(c, xPct, yPct, labelled, flip){
   var pin = document.createElement("div");
   pin.className = "map-pin" + (CW_VISITED[c.id] ? " visited" : "") + (c.soon ? " soon" : "") + (flip === "below" ? " below" : flip === "above" ? " above" : flip ? " flip" : "");
   pin.style.left = xPct + "%"; pin.style.top = yPct + "%";
-  pin.innerHTML = '<span class="dot"></span>' + (labelled ? '<span class="lbl">' + c.name + (c.soon ? " (soon)" : "") + "</span>" : "");
+  pin.innerHTML = '<span class="dot"></span>' + (labelled ? '<span class="lbl"></span>' : "");
+  if (labelled) pin.querySelector(".lbl").textContent = c.name + (c.soon ? " (soon)" : "");
   if (!c.soon){ pin.addEventListener("click", function(){ enterCity(c); }); keyActivate(pin, "Walk " + c.name, function(){ enterCity(c); }); }
   return pin;
 }
@@ -9669,10 +9686,12 @@ var togMap = document.getElementById("togMap"), togList = document.getElementByI
 togMap.addEventListener("click", function(){
   mapViewEl.style.display = "block"; cityListEl.style.display = "none";
   togMap.classList.add("on"); togList.classList.remove("on");
+  togMap.setAttribute("aria-pressed", "true"); togList.setAttribute("aria-pressed", "false");
 });
 togList.addEventListener("click", function(){
   mapViewEl.style.display = "none"; cityListEl.style.display = "block";
   togList.classList.add("on"); togMap.classList.remove("on");
+  togList.setAttribute("aria-pressed", "true"); togMap.setAttribute("aria-pressed", "false");
 });
 
 /* ---------- WebGL panorama renderer ---------- */
@@ -9850,19 +9869,23 @@ function buildPins(){
   });
 }
 function showFact(f){
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
   document.getElementById("factTitle").textContent = f.title;
   var oldListen = document.getElementById("listenBtn");
   if (oldListen) oldListen.remove();
   if ("speechSynthesis" in window){
     var lb = document.createElement("button");
     lb.id = "listenBtn"; lb.className = "past-btn"; lb.textContent = "▶ Listen to this place";
+    var speaking = false;
     lb.addEventListener("click", function(){
+      if (speaking){ speechSynthesis.cancel(); speaking = false; lb.textContent = "▶ Listen to this place"; return; }
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(f.title + ". " + f.text);
       u.rate = 0.96;
-      speechSynthesis.speak(u);
+      u.onend = u.onerror = function(){ speaking = false; lb.textContent = "▶ Listen to this place"; };
+      speaking = true;
       lb.textContent = "■ Stop listening";
-      lb.onclick = function(){ speechSynthesis.cancel(); lb.textContent = "▶ Listen to this place"; lb.onclick = null; };
+      speechSynthesis.speak(u);
     });
     var stripEl = document.getElementById("factEras");
     stripEl.parentNode.insertBefore(lb, stripEl);
@@ -9956,12 +9979,16 @@ function showFact(f){
   factEl.scrollTop = 0;
   strip.scrollLeft = 0;
 }
-function hideFact(){ factEl.style.display = "none"; if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+function hideFact(){
+  factEl.style.display = "none";
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  var pv = factEl.querySelector("video");
+  if (pv) pv.pause();
+}
 document.getElementById("factClose").addEventListener("click", hideFact);
 
 var goToken = 0;
 function goToStop(idx, instant){
-  cwMarkVisited(city.id);
   var myCity = city;
   var token = ++goToken;
   var stop = city.stops[idx];
@@ -9969,6 +9996,7 @@ function goToStop(idx, instant){
   showLoading(true, "Loading " + stop.name + "…");
   loadImage(stop.img).then(function(img){
     if (token !== goToken || city !== myCity) return; /* stale load, user moved on */
+    cwMarkVisited(myCity.id);
     showLoading(false);
     stopIdx = idx;
     if (instant || reducedMotion){
@@ -10994,6 +11022,16 @@ var Sound = (function(){
   return { setScene: setScene, unlock: unlock };
 })();
 
+document.getElementById("gl").addEventListener("keydown", function(ev){
+  var step = 0.12;
+  if (ev.key === "ArrowLeft"){ yaw -= step; ev.preventDefault(); }
+  else if (ev.key === "ArrowRight"){ yaw += step; ev.preventDefault(); }
+  else if (ev.key === "ArrowUp"){ pitch = Math.min(1.2, pitch + step); ev.preventDefault(); }
+  else if (ev.key === "ArrowDown"){ pitch = Math.max(-1.2, pitch - step); ev.preventDefault(); }
+  else if (ev.key === "+" || ev.key === "="){ fov = Math.max(0.5, fov - 0.1); ev.preventDefault(); }
+  else if (ev.key === "-"){ fov = Math.min(1.6, fov + 0.1); ev.preventDefault(); }
+});
+
 /* ---------- Timeline slider: drag to stand in the past ---------- */
 var timeWrap = document.getElementById("timeWrap");
 var timeImg = document.getElementById("timeImg");
@@ -11025,7 +11063,10 @@ timeSlider.addEventListener("input", function(){
   var msg = document.getElementById("apMsg");
   document.getElementById("addPlaceBtn").addEventListener("click", function(){ form.style.display = "block"; });
   document.getElementById("apCancel").addEventListener("click", function(){ form.style.display = "none"; });
+  var apBusy = false;
   document.getElementById("apSave").addEventListener("click", function(){
+    if (apBusy) return; apBusy = true;
+    setTimeout(function(){ apBusy = false; }, 1500);
     var name = document.getElementById("apName").value.trim();
     var line = document.getElementById("apLine").value.trim() || "A place of yours.";
     var note = document.getElementById("apNote").value.trim();
@@ -11035,7 +11076,7 @@ timeSlider.addEventListener("input", function(){
     msg.textContent = "Saving…";
     var img = new Image();
     img.onload = function(){
-      var scale = Math.min(1, 2048 / img.width);
+      var scale = Math.min(1, 2048 / img.width, 1024 / img.height);
       var cv = document.createElement("canvas");
       cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
       cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
@@ -11051,12 +11092,15 @@ timeSlider.addEventListener("input", function(){
         localStorage.setItem("cw-my-places", JSON.stringify(mine));
       } catch(e){ msg.textContent = "That photo is too large for this device to save. Try a smaller one."; return; }
       CITIES.push(place);
+      if (window.cwAddCard) window.cwAddCard(place);
       form.style.display = "none";
       msg.textContent = "";
       enterCity(place);
     };
     img.onerror = function(){ msg.textContent = "That file would not open as a photo."; };
-    img.src = URL.createObjectURL(file);
+    var objUrl = URL.createObjectURL(file);
+    img.onload = (function(prev){ return function(){ URL.revokeObjectURL(objUrl); prev(); }; })(img.onload);
+    img.src = objUrl;
   });
 })();
 </script>
