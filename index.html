@@ -51,10 +51,22 @@
   .pin::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid rgba(233,200,126,.35)}
 
   /* Fact card */
-  #fact{position:absolute;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:rgba(12,17,25,.92);border:1px solid rgba(216,169,78,.4);border-radius:16px;padding:16px 18px 14px;z-index:8;display:none;backdrop-filter:blur(10px)}
-  #fact h3{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:19px;color:#f3d894;margin-bottom:6px}
-  #fact p{font-size:14.5px;line-height:1.55;color:#dde6f0}
-  #fact .close{position:absolute;top:8px;right:10px;background:none;border:none;color:#9fb0c0;font-size:20px;cursor:pointer;padding:6px}
+  #fact{position:absolute;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:rgba(12,17,25,.94);border:1px solid rgba(216,169,78,.4);border-radius:16px;padding:16px 18px 14px;z-index:8;display:none;backdrop-filter:blur(10px);max-height:min(74dvh,640px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+  #fact h3{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:20px;color:#f3d894;margin-bottom:4px;padding-right:28px}
+  #fact p{font-size:14.5px;line-height:1.6;color:#dde6f0;margin-top:10px}
+  #fact .close{position:absolute;top:8px;right:10px;background:none;border:none;color:#9fb0c0;font-size:20px;cursor:pointer;padding:6px;z-index:2}
+  /* Era timeline strip inside the fact card */
+  .era-strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 8px;margin:6px -6px 0;scrollbar-width:none;touch-action:pan-x pan-y}
+  .era-strip::-webkit-scrollbar{display:none}
+  .era-card{flex:0 0 80%;scroll-snap-align:start;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);border-radius:12px;overflow:hidden}
+  .era-strip.single .era-card{flex-basis:100%}
+  .era-card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#131c28}
+  .era-meta{padding:8px 11px 10px}
+  .era-label{display:inline-block;background:rgba(216,169,78,.16);border:1px solid rgba(216,169,78,.55);color:#e9c87e;font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:3px 9px;border-radius:999px;margin-bottom:6px}
+  .era-cap{font-size:13px;line-height:1.45;color:#dde6f0}
+  .era-credit{font-size:10.5px;color:#7d8fa3;margin-top:5px;line-height:1.4}
+  .era-credit a{color:#a9bccd}
+  .era-hint{text-align:center;color:#7d8fa3;font-size:11.5px;letter-spacing:.06em;margin-top:2px}
 
   /* Loading + credits */
   #loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(5,8,13,.55);z-index:9}
@@ -91,7 +103,7 @@
       <button class="hud-btn" id="creditsBtn">Credits</button>
       <button class="hud-btn" id="exitBtn">Cities</button>
     </div>
-    <div id="fact"><button class="close" id="factClose">&times;</button><h3 id="factTitle"></h3><p id="factText"></p></div>
+    <div id="fact"><button class="close" id="factClose">&times;</button><h3 id="factTitle"></h3><div class="era-strip" id="factEras"></div><div class="era-hint" id="factEraHint"></div><p id="factText"></p></div>
     <div class="hud-bottom">
       <button class="walk-btn" id="prevBtn">&larr; Walk back<small id="prevName"></small></button>
       <div class="dots" id="dots"></div>
@@ -128,9 +140,11 @@ var CITIES = [
         credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Panorama_Notre-Dame_de_Paris.jpg">Alexandre Duret-Lutz</a>, CC BY-SA 2.0, via Wikimedia Commons.',
         facts:[
           { yaw:-10, pitch:9, title:"Notre-Dame Cathedral",
-            text:"Construction began in 1163, and the twin towers, each 69 metres tall, were finished around 1250. The 2019 fire destroyed the spire and roof. After a five-year restoration, the cathedral reopened in December 2024." },
+            text:"Construction began in 1163, and the twin towers, each 69 metres tall, were finished around 1250. For centuries the cathedral was the ceremonial heart of France: kings were crowned and emperors anointed here, Napoleon among them in 1804. The 2019 fire destroyed the spire and roof in a single evening, watched live around the world. After a five-year restoration involving some 2,000 craftspeople, Notre-Dame reopened in December 2024, its stone cleaned to a brightness unseen in centuries.",
+            eras:[{"era": "c.1450", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Miniature_Chroniques_de_Jean_Frossard.jpg/960px-Miniature_Chroniques_de_Jean_Frossard.jpg", "caption": "Louis of Anjou enters Paris in 1385, Notre-Dame behind the walls.", "credit": "Master of Antoine of Burgundy, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Miniature_Chroniques_de_Jean_Frossard.jpg"}, {"era": "2019", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Notre-Dame_en_feu%2C_20h06.jpg/960px-Notre-Dame_en_feu%2C_20h06.jpg", "caption": "The roof and spire burn on the evening of 15 April 2019.", "credit": "GodefroyParis, CC BY-SA 4.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Notre-Dame_en_feu,_20h06.jpg"}, {"era": "2024", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Chancel_of_Notre-Dame_de_Paris%2C_2024_%2810%29.jpg/960px-Chancel_of_Notre-Dame_de_Paris%2C_2024_%2810%29.jpg", "caption": "The restored chancel and new bronze altar, weeks after reopening.", "credit": "Ibex73, CC BY 4.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Chancel_of_Notre-Dame_de_Paris,_2024_(10).jpg"}] },
           { yaw:-2, pitch:-20, title:"Point Zéro",
-            text:"A bronze star set into the pavement of this square marks Point Zéro, the spot from which every distance in France is officially measured. You are standing at the centre of the country's map." }
+            text:"A bronze star set into the pavement of this square marks Point Zéro, the spot from which every distance in France is officially measured. Road signs across the country count their kilometres from this exact point in front of Notre-Dame. The current octagonal plaque dates from 1924 and replaced earlier markers. Tradition says stepping on the star and making a wish guarantees your return to Paris, which is why its bronze is polished bright by millions of shoes.",
+            eras:[{"era": "Before 1914", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/F%C3%AAtes_de_Jeanne_d%27Arc_-_camelots_du_roi_-_parvis_Notre-Dame_de_Paris.jpg/960px-F%C3%AAtes_de_Jeanne_d%27Arc_-_camelots_du_roi_-_parvis_Notre-Dame_de_Paris.jpg", "caption": "Crowds on the parvis before the current plaque was set in 1924.", "credit": "Unknown author, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Fêtes_de_Jeanne_d'Arc_-_camelots_du_roi_-_parvis_Notre-Dame_de_Paris.jpg"}, {"era": "Today", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Paris%2C_Notre_Dame%2C_Kilometer_Null_--_2014_--_1343.jpg/960px-Paris%2C_Notre_Dame%2C_Kilometer_Null_--_2014_--_1343.jpg", "caption": "The bronze star, polished bright by visitors making a wish.", "credit": "Dietmar Rabich, CC BY-SA 4.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Paris,_Notre_Dame,_Kilometer_Null_--_2014_--_1343.jpg"}] }
         ]
       },
       {
@@ -139,9 +153,11 @@ var CITIES = [
         credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Place_Dauphine,_Paris_November_2011.jpg">Alexandre Duret-Lutz</a>, CC BY-SA 2.0, via Wikimedia Commons.',
         facts:[
           { yaw:-68, pitch:6, title:"Place Dauphine",
-            text:"Laid out in 1607 under Henri IV and named for the Dauphin, the future Louis XIII. It is one of the oldest planned squares in Paris, and its uniform facades were the city's first attempt at regulated, matching architecture." },
+            text:"Laid out in 1607 under Henri IV and named for the Dauphin, the future Louis XIII, this triangular square is one of the oldest planned squares in Paris. Its uniform brick and stone facades were the city's first attempt at regulated, matching architecture, a model later squares copied. The houses were originally identical, though owners have altered many over four centuries. Tucked behind the Palais de Justice, it stays quiet while the rest of the island crowds.",
+            eras:[{"era": "c.1660", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/La_place_dauphine_du_cost%C3%A9_du_Pont_neuf%2C_G.13365_%281_of_3%29.jpg/960px-La_place_dauphine_du_cost%C3%A9_du_Pont_neuf%2C_G.13365_%281_of_3%29.jpg", "caption": "The new square from Pont Neuf, carriages and crowds below.", "credit": "Adam Pérelle, CC0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:La_place_dauphine_du_costé_du_Pont_neuf,_G.13365_(1_of_3).jpg"}, {"era": "1865", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Charles_Marville_place_Dauphine_vers_1865.jpg/960px-Charles_Marville_place_Dauphine_vers_1865.jpg", "caption": "Charles Marville photographs the square, still cobbled and quiet.", "credit": "Charles Marville, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Charles_Marville_place_Dauphine_vers_1865.jpg"}, {"era": "Today", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Paris_Place_Dauphine.jpg/960px-Paris_Place_Dauphine.jpg", "caption": "The same facades today, the square gravelled and tree-lined.", "credit": "Myrabella, CC BY-SA 3.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Paris_Place_Dauphine.jpg"}] },
           { yaw:73, pitch:4, title:"No. 15",
-            text:"Film stars Simone Signoret and Yves Montand lived at No. 15 for decades. The square is still residential, and famously quiet, despite sitting in the middle of the city on Île de la Cité." }
+            text:"Film stars Simone Signoret and Yves Montand lived at No. 15 for decades, from the 1950s until their deaths. The couple, married in 1951, were French cinema royalty, and their apartment here became a salon for actors, writers and political exiles. Signoret won the Academy Award for Room at the Top in 1960. The square is still residential and famously quiet, and the building looks much as it did when they moved in.",
+            eras:[{"era": "1950", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Montand-Signoret-Allegret-1950-Italie.png/960px-Montand-Signoret-Allegret-1950-Italie.png", "caption": "Yves Montand, Simone Signoret and her daughter Catherine in 1950.", "credit": "Pierluigi Praturlon, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Montand-Signoret-Allegret-1950-Italie.png"}, {"era": "Today", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Place_Dauphine%2C_Paris%2C_Buildings_no._10-16_%28Unsplash%29.jpg/960px-Place_Dauphine%2C_Paris%2C_Buildings_no._10-16_%28Unsplash%29.jpg", "caption": "Nos. 10 to 16 today. No. 15 was their home for decades.", "credit": "JOHN TOWNER heytowner, CC0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Place_Dauphine,_Paris,_Buildings_no._10-16_(Unsplash).jpg"}] }
         ]
       },
       {
@@ -150,9 +166,11 @@ var CITIES = [
         credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Square_du_Vert-Galant_panosphere.jpg">Daniel Kraft</a>, CC BY-SA 3.0, via Wikimedia Commons.',
         facts:[
           { yaw:-62, pitch:4, title:"Institut de France",
-            text:"The domed building across the Seine is the Institut de France, home of the Académie française, guardian of the French language since 1635. The bridge beside you is Pont Neuf, built 1578 to 1607. Despite its name, New Bridge, it is the oldest standing bridge in Paris." },
+            text:"The domed building across the Seine is the Institut de France, built 1662 to 1688 and home of the Académie française, guardian of the French language since 1635. The bridge beside you is Pont Neuf, built 1578 to 1607. Despite its name, New Bridge, it is the oldest standing bridge in Paris. It was also the first Paris bridge built without houses on it, giving walkers open views of the river.",
+            eras:[{"era": "1687", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Louvre-pont-neuf-paris-leclerc-1687.jpg/960px-Louvre-pont-neuf-paris-leclerc-1687.jpg", "caption": "The Louvre, Pont Neuf and the Institut dome in 1687.", "credit": "Sébastien Leclerc I, CC BY-SA 4.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Louvre-pont-neuf-paris-leclerc-1687.jpg"}, {"era": "1872", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Auguste_Renoir%2C_Pont_Neuf%2C_Paris%2C_1872%2C_NGA_52202.jpg/960px-Auguste_Renoir%2C_Pont_Neuf%2C_Paris%2C_1872%2C_NGA_52202.jpg", "caption": "Renoir paints Pont Neuf crowds in bright summer light.", "credit": "Pierre-Auguste Renoir, CC0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Auguste_Renoir,_Pont_Neuf,_Paris,_1872,_NGA_52202.jpg"}, {"era": "Today", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Institut_de_France_in_July_2022_2.jpg/960px-Institut_de_France_in_July_2022_2.jpg", "caption": "The Institut dome across the Seine today.", "credit": "DiscoA340, CC BY-SA 4.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Institut_de_France_in_July_2022_2.jpg"}] },
           { yaw:143, pitch:0, title:"Square du Vert-Galant",
-            text:"This park sits at the western tip of Île de la Cité, named for Henri IV, nicknamed le Vert-Galant. In 1314 Jacques de Molay, last Grand Master of the Knights Templar, was burned at this spot." }
+            text:"This park sits at the western tip of Île de la Cité, named for Henri IV, nicknamed le Vert-Galant for his many love affairs. In 1314 Jacques de Molay, last Grand Master of the Knights Templar, was burned at this spot, and legend says he cursed the king and pope as he died. Both were dead within the year. The square floods whenever the Seine runs high, as it did in January 2018.",
+            eras:[{"era": "c.1400", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Templars_Burning.jpg/500px-Templars_Burning.jpg", "caption": "A medieval miniature shows Templars burning on the island tip.", "credit": "Workshop of Virgil Master, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Templars_Burning.jpg"}, {"era": "2016", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Paris_75001_Square_du_Vert-Galant_20160313.jpg/960px-Paris_75001_Square_du_Vert-Galant_20160313.jpg", "caption": "Sunset over the square, the Institut dome beyond.", "credit": "Guilhem Vellut from Paris, France, CC BY 2.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Paris_75001_Square_du_Vert-Galant_20160313.jpg"}, {"era": "2018", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Flood_in_Paris_january_2018_-_Square_du_Vert-Galant_from_above.jpg/960px-Flood_in_Paris_january_2018_-_Square_du_Vert-Galant_from_above.jpg", "caption": "The square under water in the January 2018 Seine flood.", "credit": "Tangopaso, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Flood_in_Paris_january_2018_-_Square_du_Vert-Galant_from_above.jpg"}] }
         ]
       },
       {
@@ -161,9 +179,11 @@ var CITIES = [
         credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Louvre_panosphere_20200303.jpg">Daniel Kraft</a>, CC BY-SA 3.0, via Wikimedia Commons.',
         facts:[
           { yaw:34, pitch:5, title:"The Louvre",
-            text:"Begun in 1190 as a fortress, it became a royal palace, then in 1793, during the Revolution, a public museum. It is now the most visited museum in the world. Look toward the sun and you can spot I. M. Pei's glass pyramid of 1989, the museum entrance." },
+            text:"Begun in 1190 as a fortress, the Louvre became a royal palace, then in 1793, during the Revolution, a public museum. It is now the most visited museum in the world, holding some 35,000 works on display. I. M. Pei's glass pyramid of 1989, once fiercely controversial, is now the museum entrance and a Paris icon in its own right. Look toward the sun from here and you can spot it across the courtyard.",
+            eras:[{"era": "c.1415", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Les_Tr%C3%A8s_Riches_Heures_du_duc_de_Berry_octobre_detail.jpg/960px-Les_Tr%C3%A8s_Riches_Heures_du_duc_de_Berry_octobre_detail.jpg", "caption": "The medieval Louvre fortress, peasants sowing in the foreground.", "credit": "Limbourg brothers, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Les_Très_Riches_Heures_du_duc_de_Berry_octobre_detail.jpg"}, {"era": "1859", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Gustave_Le_Gray%2C_Pavillon_Mollien%2C_1859.jpg/960px-Gustave_Le_Gray%2C_Pavillon_Mollien%2C_1859.jpg", "caption": "The new Louvre palace photographed by Gustave Le Gray.", "credit": "Gustave Le Gray, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Gustave_Le_Gray,_Pavillon_Mollien,_1859.jpg"}, {"era": "2003", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Louvre_at_night_centered.jpg/960px-Louvre_at_night_centered.jpg", "caption": "The glass pyramid glowing in the Cour Napoléon at dusk.", "credit": "Free On-Line Photos, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Louvre_at_night_centered.jpg"}] },
           { yaw:-96, pitch:6, title:"Arc de Triomphe du Carrousel",
-            text:"This small triumphal arch, built 1806 to 1808, celebrates Napoleon's victories. It stands on the historic axis of Paris, the great line that runs through the Tuileries gardens and up the Champs-Élysées to the Arc de Triomphe." }
+            text:"This small triumphal arch, built 1806 to 1808, celebrates Napoleon's victories and once stood before the Tuileries Palace, which burned in 1871 and was never rebuilt. Its pink marble columns and gilded chariot were modeled on ancient Rome. The arch stands on the historic axis of Paris, the great line running through the Tuileries gardens and up the Champs-Élysées to the Arc de Triomphe, nearly two kilometres away.",
+            eras:[{"era": "1831", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Arc_de_Triomphe_du_Carrousel%2C_1831.jpg/960px-Arc_de_Triomphe_du_Carrousel%2C_1831.jpg", "caption": "The arch before the Tuileries Palace, engraved in 1831.", "credit": "Fenner Sears after Augustus Pugin, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_du_Carrousel,_1831.jpg"}, {"era": "c.1895", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Arc_de_Triomphe_du_Carrousel_1890-1900.jpg/960px-Arc_de_Triomphe_du_Carrousel_1890-1900.jpg", "caption": "A hand-coloured photochrome, the palace long gone.", "credit": "Unknown author, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_du_Carrousel_1890-1900.jpg"}, {"era": "Today", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Arc_de_Triomphe_du_Carrousel_001.jpg/960px-Arc_de_Triomphe_du_Carrousel_001.jpg", "caption": "The arch and Louvre wing today.", "credit": "Moonik, CC BY-SA 3.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Arc_de_Triomphe_du_Carrousel_001.jpg"}] }
         ]
       },
       {
@@ -172,9 +192,11 @@ var CITIES = [
         credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Place_Vend%C3%B4me,_Paris_March_2007.jpg">Alexandre Duret-Lutz</a>, CC BY-SA 2.0, via Wikimedia Commons.',
         facts:[
           { yaw:46, pitch:14, title:"The Vendôme Column",
-            text:"Raised in 1810 to celebrate Napoleon's victory at Austerlitz and modeled on Trajan's Column in Rome. Tradition says it was cast from some 1,200 captured enemy cannons." },
+            text:"Raised in 1810 to celebrate Napoleon's victory at Austerlitz and modeled on Trajan's Column in Rome, its bronze spiral retells the campaign in relief. Tradition says it was cast from some 1,200 captured enemy cannons. In 1871 the Paris Commune pulled the column down as a symbol of imperial war, and the painter Gustave Courbet, blamed for the idea, was billed for its rebuilding. It was re-erected in 1875, where it stands today.",
+            eras:[{"era": "1814", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/La_descente_de_la_statue_de_Napol%C3%A9on_1er_du_haut_de_la_colonne_Vend%C3%B4me%2C_le_8_avril_1814%2C_G.21364%282%29.jpg/960px-La_descente_de_la_statue_de_Napol%C3%A9on_1er_du_haut_de_la_colonne_Vend%C3%B4me%2C_le_8_avril_1814%2C_G.21364%282%29.jpg", "caption": "Napoleon's statue is lowered from the column in 1814.", "credit": "Georg Emanuel Opiz, CC0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:La_descente_de_la_statue_de_Napoléon_1er_du_haut_de_la_colonne_Vendôme,_le_8_avril_1814,_G.21364(2).jpg"}, {"era": "1871", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Toppled_Vendome_Column_by_Alphonse_Liebert%2C_1871.jpg/960px-Toppled_Vendome_Column_by_Alphonse_Liebert%2C_1871.jpg", "caption": "The column in pieces after the Commune pulled it down.", "credit": "Alphonse Liebert, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Toppled_Vendome_Column_by_Alphonse_Liebert,_1871.jpg"}, {"era": "Today", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Place_Vend%C3%B4me_-_colonne_Vend%C3%B4me_%28Paris%29_%282%29.jpg/960px-Place_Vend%C3%B4me_-_colonne_Vend%C3%B4me_%28Paris%29_%282%29.jpg", "caption": "The rebuilt column over Place Vendôme today.", "credit": "Gzen92, CC BY-SA 4.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Place_Vendôme_-_colonne_Vendôme_(Paris)_(2).jpg"}] },
           { yaw:143, pitch:5, title:"The Ritz Paris",
-            text:"These uniform facades, built 1699 to 1720, went up first as a royal front, with the houses sold behind them afterward. No. 15 is the Ritz, opened in 1898. Coco Chanel lived there for more than 30 years." }
+            text:"These uniform facades, built 1699 to 1720, went up first as a royal front, with the houses sold behind them afterward. No. 15 is the Ritz, opened in 1898 by César Ritz as the most luxurious hotel in Paris. Coco Chanel lived there for more than 30 years, and the hotel bar is named for Ernest Hemingway, who claimed he liberated it in 1944. Princess Diana left from here on her final night in 1997.",
+            eras:[{"era": "1900", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Hotel_Ritz_Paris_1900.jpg/960px-Hotel_Ritz_Paris_1900.jpg", "caption": "The Ritz in 1900, carriages waiting on Place Vendôme.", "credit": "Unknown author, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Hotel_Ritz_Paris_1900.jpg"}, {"era": "Today", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/H%C3%B4tel_Ritz.jpg/960px-H%C3%B4tel_Ritz.jpg", "caption": "The same facade today, awnings over the entrance.", "credit": "Arthur Weidmann, CC BY-SA 4.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Hôtel_Ritz.jpg"}] }
         ]
       },
       {
@@ -183,9 +205,11 @@ var CITIES = [
         credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Place_de_la_Concorde,_Paris_March_2007.jpg">Alexandre Duret-Lutz</a>, CC BY-SA 2.0, via Wikimedia Commons.',
         facts:[
           { yaw:-48, pitch:10, title:"The Luxor Obelisk",
-            text:"This obelisk is 3,300 years old, carved for Ramesses II and given to France by Egypt. It was raised here in 1836, on the spot where the guillotine stood during the Revolution. Louis XVI and Marie Antoinette were executed on this square in 1793." },
+            text:"This obelisk is 3,300 years old, carved for Ramesses II and given to France by Egypt in 1830. It crossed the Mediterranean on a purpose-built barge and was raised here in 1836 before a crowd of 200,000, on the spot where the guillotine stood during the Revolution. Louis XVI and Marie Antoinette were executed on this square in 1793. Its twin still stands at Luxor Temple, and France later gave Egypt a clock in return.",
+            eras:[{"era": "1809", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Th%C3%A8bes._Louqsor_%28Luxor%29._Vue_de_l%27entr%C3%A9e_du_palais_%28NYPL_b14212718-1268026%29.jpg/960px-Th%C3%A8bes._Louqsor_%28Luxor%29._Vue_de_l%27entr%C3%A9e_du_palais_%28NYPL_b14212718-1268026%29.jpg", "caption": "Both obelisks at Luxor Temple, drawn for Napoleon's Description de l'Égypte.", "credit": "Description de l'Égypte, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Thèbes._Louqsor_(Luxor)._Vue_de_l'entrée_du_palais_(NYPL_b14212718-1268026).jpg"}, {"era": "1836", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Erection_de_l%E2%80%99ob%C3%A9lisque_Louqsor_sur_la_place_de_la_Concorde_25_octobre_1836_%C3%A0_midi%2C_Paris_Mus%C3%A9es_20230608111758.jpg/960px-Erection_de_l%E2%80%99ob%C3%A9lisque_Louqsor_sur_la_place_de_la_Concorde_25_octobre_1836_%C3%A0_midi%2C_Paris_Mus%C3%A9es_20230608111758.jpg", "caption": "Crowds watch the obelisk raised on 25 October 1836.", "credit": "Thierry Frères, CC0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Erection_de_l’obélisque_Louqsor_sur_la_place_de_la_Concorde_25_octobre_1836_à_midi,_Paris_Musées_20230608111758.jpg"}, {"era": "Today", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Ob%C3%A9lisque_de_Louxor_%2822284134310%29.jpg/960px-Ob%C3%A9lisque_de_Louxor_%2822284134310%29.jpg", "caption": "The obelisk and fountains on a grey Paris afternoon.", "credit": "Jorge Láscar from Melbourne, Australia, CC BY 2.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Obélisque_de_Louxor_(22284134310).jpg"}] },
           { yaw:6, pitch:8, title:"The Fountains",
-            text:"You are standing at one of the square's two great fountains, built 1836 to 1840 and themed on the rivers and seas of France. At about 8.6 hectares, Place de la Concorde is the largest square in Paris." }
+            text:"You are standing at one of the square's two great fountains, built 1836 to 1840 and themed on the rivers and seas of France. Their cast-iron figures, painted to look like bronze, celebrate the country's waterways and shipping. At about 8.6 hectares, Place de la Concorde is the largest square in Paris, laid out in the 1750s as a grand open space between the Tuileries gardens and the Champs-Élysées.",
+            eras:[{"era": "1840", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Vue_de_la_place_de_la_Concorde%2C_1er_arrondissement%2C_Paris._PH2438.jpg/960px-Vue_de_la_place_de_la_Concorde%2C_1er_arrondissement%2C_Paris._PH2438.jpg", "caption": "The square in 1840, the year the fountains were finished.", "credit": "Unknown author, CC0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Vue_de_la_place_de_la_Concorde,_1er_arrondissement,_Paris._PH2438.jpg"}, {"era": "1888", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/La_fontaine_des_Fleuves%2C_le_14_juillet_1888%2C_place_de_la_Concorde%2C_8%C3%A8me_arrondissement%2C_Paris%2C_PH73532.jpg/960px-La_fontaine_des_Fleuves%2C_le_14_juillet_1888%2C_place_de_la_Concorde%2C_8%C3%A8me_arrondissement%2C_Paris%2C_PH73532.jpg", "caption": "Festooned for Bastille Day, photographed 14 July 1888.", "credit": "Hippolyte Blancard, CC0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:La_fontaine_des_Fleuves,_le_14_juillet_1888,_place_de_la_Concorde,_8ème_arrondissement,_Paris,_PH73532.jpg"}, {"era": "Today", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Fontaine_de_la_Concorde_%2835352123016%29.jpg/960px-Fontaine_de_la_Concorde_%2835352123016%29.jpg", "caption": "The fountain gilded and glowing at dusk today.", "credit": "Julien Ricard from Paris, France, CC BY 2.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Fontaine_de_la_Concorde_(35352123016).jpg"}] }
         ]
       },
       {
@@ -194,9 +218,11 @@ var CITIES = [
         credit:'Photo: <a href="https://commons.wikimedia.org/wiki/File:Pont_de_Bir-Hakeim_and_the_Eiffel_Tower,_April_2007.jpg">Alexandre Duret-Lutz</a>, CC BY-SA 2.0, via Wikimedia Commons.',
         facts:[
           { yaw:-96, pitch:7, title:"The Eiffel Tower",
-            text:"Built for the 1889 World's Fair and meant to be temporary, it was the tallest structure in the world until 1930. With its antennas it stands 330 metres. Dawn is when Parisians get it to themselves." },
+            text:"Built for the 1889 World's Fair and meant to be temporary, the tower rose in just over two years from 18,038 iron pieces, riveted together like a giant Meccano set. It was the tallest structure in the world until 1930 and nearly was demolished in 1909, saved because its height made it useful as a radio antenna. With antennas it stands 330 metres. Dawn, as now, is when Parisians get it to themselves.",
+            eras:[{"era": "1888", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Louis-Emile_Durandelle%2C_The_Eiffel_Tower_-_State_of_the_Construction%2C_1888.jpg/960px-Louis-Emile_Durandelle%2C_The_Eiffel_Tower_-_State_of_the_Construction%2C_1888.jpg", "caption": "The tower half-built, photographed in November 1888.", "credit": "Louis-Émile Durandelle, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Louis-Emile_Durandelle,_The_Eiffel_Tower_-_State_of_the_Construction,_1888.jpg"}, {"era": "1889", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Eiffel_Tower_and_fountain%2C_Exposition_Universal%2C_1889%2C_Paris%2C_France.jpg/960px-Eiffel_Tower_and_fountain%2C_Exposition_Universal%2C_1889%2C_Paris%2C_France.jpg", "caption": "The finished tower over the 1889 World's Fair fountains.", "credit": "Unknown author, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Eiffel_Tower_and_fountain,_Exposition_Universal,_1889,_Paris,_France.jpg"}, {"era": "Today", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Eiffel_Tower_morning_end_of_June.jpg/960px-Eiffel_Tower_morning_end_of_June.jpg", "caption": "Sunrise over the Seine, the tower as Parisians see it.", "credit": "Oliver_H, CC BY-SA 3.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Eiffel_Tower_morning_end_of_June.jpg"}] },
           { yaw:73, pitch:8, title:"Pont de Bir-Hakeim",
-            text:"A double-deck bridge from 1903 to 1905: road below, Métro line 6 above. It was renamed in 1948 for a Free French battle in Libya. This is the end of the walk. The river, the tower, and the first light." }
+            text:"A double-deck bridge from 1903 to 1905: road below, Métro line 6 above, carried on a steel viaduct. It was renamed in 1948 for a Free French battle in Libya, and a plaque under the arches remembers the soldiers. Film lovers know it from Inception, where the street folds upward beside it. This is the end of the walk: the river, the tower, and the first light.",
+            eras:[{"era": "1903-05", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Chemin_de_fer_m%C3%A9tropolitain_municipal_de_Paris._Viaduc_de_Passy_1903-1905_-_Union_photographique_fran%C3%A7aise%2C_Godefroy%2C_photogr._-_btv1b1200072m_%2810_of_29%29.jpg/960px-Chemin_de_fer_m%C3%A9tropolitain_municipal_de_Paris._Viaduc_de_Passy_1903-1905_-_Union_photographique_fran%C3%A7aise%2C_Godefroy%2C_photogr._-_btv1b1200072m_%2810_of_29%29.jpg", "caption": "Building the Passy viaduct over the Seine, 1903 to 1905.", "credit": "Gaston Godefroy, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Chemin_de_fer_métropolitain_municipal_de_Paris._Viaduc_de_Passy_1903-1905_-_Union_photographique_française,_Godefroy,_photogr._-_btv1b1200072m_(10_of_29).jpg"}, {"era": "c.1910", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/ND_1053_-_Panorama_de_PARIS_-_Vue_sur_la_Seine_et_Passy_prise_en_aval_de_la_Tour_Eiffel.jpg/960px-ND_1053_-_Panorama_de_PARIS_-_Vue_sur_la_Seine_et_Passy_prise_en_aval_de_la_Tour_Eiffel.jpg", "caption": "A postcard panorama: the new bridge from the Eiffel Tower.", "credit": "Neurdein, Public domain, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:ND_1053_-_Panorama_de_PARIS_-_Vue_sur_la_Seine_et_Passy_prise_en_aval_de_la_Tour_Eiffel.jpg"}, {"era": "Today", "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Pont_de_Bir-Hakeim%2C_m%C3%A9tro_et_Tour_Eiffel%2C_Paris_2026.jpg/960px-Pont_de_Bir-Hakeim%2C_m%C3%A9tro_et_Tour_Eiffel%2C_Paris_2026.jpg", "caption": "A Métro train crosses toward the tower today.", "credit": "Ibex73, CC BY 4.0, via Wikimedia Commons", "page": "https://commons.wikimedia.org/wiki/File:Pont_de_Bir-Hakeim,_métro_et_Tour_Eiffel,_Paris_2026.jpg"}] }
         ]
       }
     ]
@@ -390,7 +416,49 @@ function buildPins(){
 function showFact(f){
   document.getElementById("factTitle").textContent = f.title;
   document.getElementById("factText").textContent = f.text;
+  var strip = document.getElementById("factEras");
+  var hint = document.getElementById("factEraHint");
+  strip.innerHTML = "";
+  var eras = f.eras || [];
+  strip.className = "era-strip" + (eras.length === 1 ? " single" : "");
+  strip.style.display = eras.length ? "flex" : "none";
+  eras.forEach(function(e){
+    var card = document.createElement("div");
+    card.className = "era-card";
+    var img = document.createElement("img");
+    img.alt = e.caption || "";
+    img.loading = "lazy";
+    img.src = e.img;
+    card.appendChild(img);
+    var meta = document.createElement("div");
+    meta.className = "era-meta";
+    var label = document.createElement("span");
+    label.className = "era-label";
+    label.textContent = e.era;
+    meta.appendChild(label);
+    var cap = document.createElement("div");
+    cap.className = "era-cap";
+    cap.textContent = e.caption || "";
+    meta.appendChild(cap);
+    if (e.credit){
+      var cr = document.createElement("div");
+      cr.className = "era-credit";
+      cr.textContent = e.credit + " ";
+      if (e.page){
+        var a = document.createElement("a");
+        a.href = e.page; a.target = "_blank"; a.rel = "noopener";
+        a.textContent = "Source";
+        cr.appendChild(a);
+      }
+      meta.appendChild(cr);
+    }
+    card.appendChild(meta);
+    strip.appendChild(card);
+  });
+  hint.textContent = eras.length > 1 ? "Swipe through the eras · " + eras.length + " pictures" : "";
   factEl.style.display = "block";
+  factEl.scrollTop = 0;
+  strip.scrollLeft = 0;
 }
 function hideFact(){ factEl.style.display = "none"; }
 document.getElementById("factClose").addEventListener("click", hideFact);
@@ -443,6 +511,9 @@ document.getElementById("creditsBtn").addEventListener("click", function(){
     p.innerHTML = "<strong>" + s.name + "</strong><br>" + (s.credit || "");
     body.appendChild(p);
   });
+  var note = document.createElement("p");
+  note.textContent = "Era pictures on the fact cards are open-licensed images from Wikimedia Commons, credited under each picture with a link to its source page.";
+  body.appendChild(note);
   creditsEl.style.display = "block";
 });
 document.getElementById("creditsClose").addEventListener("click", function(){
