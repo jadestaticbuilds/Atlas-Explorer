@@ -8456,6 +8456,22 @@ function buildPins(){
 }
 function showFact(f){
   document.getElementById("factTitle").textContent = f.title;
+  var oldListen = document.getElementById("listenBtn");
+  if (oldListen) oldListen.remove();
+  if ("speechSynthesis" in window){
+    var lb = document.createElement("button");
+    lb.id = "listenBtn"; lb.className = "past-btn"; lb.textContent = "▶ Listen to this place";
+    lb.addEventListener("click", function(){
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(f.title + ". " + f.text);
+      u.rate = 0.96;
+      speechSynthesis.speak(u);
+      lb.textContent = "■ Stop listening";
+      lb.onclick = function(){ speechSynthesis.cancel(); lb.textContent = "▶ Listen to this place"; lb.onclick = null; };
+    });
+    var stripEl = document.getElementById("factEras");
+    stripEl.parentNode.insertBefore(lb, stripEl);
+  }
   document.getElementById("factText").textContent = f.text;
   var strip = document.getElementById("factEras");
   var hint = document.getElementById("factEraHint");
@@ -8545,7 +8561,7 @@ function showFact(f){
   factEl.scrollTop = 0;
   strip.scrollLeft = 0;
 }
-function hideFact(){ factEl.style.display = "none"; }
+function hideFact(){ factEl.style.display = "none"; if ("speechSynthesis" in window) speechSynthesis.cancel(); }
 document.getElementById("factClose").addEventListener("click", hideFact);
 
 var goToken = 0;
