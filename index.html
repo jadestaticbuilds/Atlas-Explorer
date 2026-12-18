@@ -176,14 +176,13 @@
     <div id="compass" title="View heading">N</div>
     <img id="timeImg" alt="">
     <div id="timeChip"></div>
-    <div id="timeWrap"><span id="timeThen"></span><input type="range" id="timeSlider" min="0" max="100" value="100" aria-label="Timeline, drag to travel in time"><span>Today</span></div>
+    <div id="timeWrap"><span id="timeThen"></span><input type="range" id="timeSlider" min="0" max="100" value="100" aria-label="Timeline, drag to travel in time"><span>Today</span><button id="eraSoundBtn" aria-pressed="false" style="background:rgba(216,169,78,.16);border:1px solid rgba(216,169,78,.55);color:#e9c87e;border-radius:999px;padding:8px 12px;font-size:12px;white-space:nowrap;min-height:44px">Hear era</button></div>
     <div class="hud-top">
       <div class="titles">
         <div class="city" id="hudCity"></div>
         <div class="stop" id="hudStop"></div>
         <div class="count" id="hudCount"></div>
       </div>
-      <button class="hud-btn" id="soundBtn" aria-pressed="true">Sound on</button>
       <button class="hud-btn" id="creditsBtn">Credits</button>
       <button class="hud-btn" id="exitBtn">Cities</button>
     </div>
@@ -14415,7 +14414,8 @@ function placePins(aspect){
 var Sound = (function(){
   "use strict";
   var ctx = null, master = null, noiseBuf = {}, current = null;
-  var enabled = true;           /* default ON after first tap */
+  var enabled = false;          /* era audio opt-in only, no ambient */
+  var reverb = null;
   var wantedKey = null;         /* scene asked for before unlock */
   var debug = { scenes: 0, lastKey: null, layers: 0 };
   window.__cwSound = debug;     /* harmless test instrumentation */
@@ -14430,694 +14430,6 @@ var Sound = (function(){
   function bed(k, f, hz, g, lfo, q){ return { t:"bed", k:k, f:f, hz:hz, g:g, lfo:lfo || null, q:q || 0.7 }; }
   function hum(hz, g){ return { t:"hum", hz:hz, g:g }; }
   function ev(kind, every, g){ return { t:"ev", kind:kind, every:every, g:g }; }
-
-  var SOUNDSCAPES = {
-    /* ---- Paris: through a day ---- */
-    "paris:0": [ /* Notre-Dame Parvis, night, wet stone */
-      bed("brown","lowpass",170,0.050,[0.05,0.012,"g"]),
-      bed("pink","lowpass",420,0.016,[0.07,0.007,"g"]),
-      hum(50,0.006),
-      ev("bell",[38,75],0.16), ev("carFar",[16,34],0.05), ev("lap",[9,20],0.020) ],
-    "paris:1": [ /* Place Dauphine, overcast quiet square */
-      bed("pink","bandpass",650,0.012,[0.11,0.005,"g"],0.5),
-      bed("white","highpass",5200,0.006,[0.09,0.003,"g"]),
-      bed("brown","lowpass",200,0.020),
-      ev("bird",[7,16],0.05), ev("carFar",[20,40],0.035) ],
-    "paris:2": [ /* Square du Vert-Galant, sunrise on the Seine */
-      bed("pink","lowpass",560,0.075,[0.08,0.018,"g"]),
-      bed("white","highpass",6000,0.008,[0.13,0.004,"g"]),
-      ev("bird",[2.5,7],0.075), ev("lap",[3,8],0.035) ],
-    "paris:3": [ /* Louvre, Cour Napoléon, morning */
-      bed("pink","bandpass",800,0.014,[0.1,0.006,"g"],0.45),
-      bed("brown","lowpass",220,0.022),
-      ev("gravel",[4,10],0.05), ev("bird",[5,12],0.05), ev("murmurSwell",[14,26],0.03) ],
-    "paris:4": [ /* Place Vendôme, night, near silence */
-      bed("brown","lowpass",150,0.030,[0.04,0.008,"g"]),
-      hum(50,0.005),
-      ev("carFar",[24,48],0.04) ],
-    "paris:5": [ /* Place de la Concorde, night, fountain + circling traffic */
-      bed("white","highpass",1400,0.055,[0.16,0.012,"g"]),
-      bed("pink","bandpass",2900,0.030,[0.21,0.009,"g"],0.6),
-      bed("brown","lowpass",240,0.045,[0.06,0.014,"g"]),
-      ev("car",[5,11],0.085), ev("lap",[2,5],0.025) ],
-    "paris:6": [ /* Pont de Bir-Hakeim, dawn, river + Métro overhead */
-      bed("pink","lowpass",520,0.065,[0.07,0.015,"g"]),
-      bed("brown","lowpass",200,0.025),
-      ev("bird",[3,8],0.065), ev("train",[42,80],0.14), ev("lap",[4,9],0.03) ],
-
-    /* ---- Venice: at dawn ---- */
-    "venice:0": [ /* Piazza San Marco, dawn, pigeons waking */
-      bed("pink","bandpass",700,0.010,[0.08,0.004,"g"],0.5),
-      bed("brown","lowpass",160,0.014),
-      ev("flutter",[5,13],0.055), ev("coo",[6,15],0.045), ev("gull",[18,38],0.04), ev("bell",[55,95],0.10) ],
-    "venice:1": [ /* The Piazzetta, sunrise over the lagoon */
-      bed("pink","lowpass",480,0.055,[0.09,0.016,"g"]),
-      ev("lap",[2.5,6],0.045), ev("gull",[9,20],0.06), ev("knock",[12,26],0.04) ],
-    "venice:2": [ /* Castello Waterfront, dawn */
-      bed("pink","lowpass",500,0.060,[0.08,0.018,"g"]),
-      bed("pink","bandpass",420,0.012,[0.05,160,"hz"],1.1),
-      ev("lap",[3,7],0.04), ev("gull",[11,24],0.055), ev("boat",[30,60],0.05) ],
-    "venice:3": [ /* Viale Giuseppe Garibaldi, dusk avenue */
-      bed("white","highpass",5600,0.007,[0.07,0.003,"g"]),
-      bed("brown","lowpass",150,0.012),
-      ev("cricket",[3,8],0.035), ev("gravel",[9,20],0.035), ev("bird",[14,28],0.03) ],
-    "venice:4": [ /* San Giuseppe Bridge, morning canal */
-      bed("pink","lowpass",450,0.040,[0.09,0.012,"g"]),
-      ev("lap",[3,7],0.04), ev("bird",[4,10],0.06), ev("bell",[48,90],0.09) ],
-    "venice:5": [ /* The Red Wall, quiet lane, morning */
-      bed("white","highpass",5800,0.006,[0.1,0.003,"g"]),
-      bed("pink","bandpass",750,0.008,[0.09,0.003,"g"],0.5),
-      ev("bird",[4,11],0.055), ev("gull",[22,45],0.035) ],
-
-    /* ---- Rome: through a day ---- */
-    "rome:0": [ /* The Colosseum, morning */
-      bed("brown","lowpass",210,0.035,[0.05,0.010,"g"]),
-      bed("pink","bandpass",850,0.012,[0.1,0.005,"g"],0.45),
-      ev("bird",[3,8],0.06), ev("gravel",[6,14],0.04), ev("carFar",[14,28],0.04) ],
-    "rome:1": [ /* Circus Maximus, open grass valley */
-      bed("pink","bandpass",480,0.020,[0.06,190,"hz"],1.0),
-      bed("white","highpass",6000,0.006,[0.08,0.003,"g"]),
-      bed("brown","lowpass",180,0.016),
-      ev("bird",[5,13],0.05) ],
-    "rome:2": [ /* Tiber Island, river both sides */
-      bed("pink","lowpass",640,0.080,[0.07,0.016,"g"]),
-      ev("bird",[5,12],0.05), ev("lap",[3,7],0.03), ev("carFar",[18,36],0.035) ],
-    "rome:3": [ /* Inside the Pantheon, midday hush */
-      bed("pink","lowpass",320,0.020,[0.05,0.006,"g"]),
-      bed("pink","bandpass",560,0.016,[0.07,0.007,"g"],0.4),
-      ev("drip",[11,26],0.05), ev("murmurSwell",[10,20],0.035) ],
-    "rome:4": [ /* The Tiber Riverbank, plane trees */
-      bed("pink","lowpass",540,0.060,[0.08,0.014,"g"]),
-      bed("white","highpass",5400,0.009,[0.11,0.004,"g"]),
-      ev("bird",[4,10],0.055), ev("lap",[4,9],0.03) ],
-    "rome:5": [ /* Castel Sant'Angelo Roof, overcast, high wind */
-      bed("pink","bandpass",520,0.034,[0.07,230,"hz"],0.9),
-      bed("brown","lowpass",200,0.028,[0.05,0.010,"g"]),
-      ev("gull",[10,22],0.05), ev("bell",[60,110],0.08) ],
-    "rome:6": [ /* St Peter's Square, night, vast and hushed */
-      bed("white","highpass",1500,0.026,[0.14,0.006,"g"]),
-      bed("brown","lowpass",170,0.034,[0.04,0.009,"g"]),
-      hum(50,0.005),
-      ev("bell",[70,120],0.10), ev("carFar",[20,42],0.035), ev("gravel",[12,26],0.025) ],
-
-    /* ---- Palermo: baroque squares to Mondello ---- */
-    "palermo:0": [ /* Teatro Massimo, sunny square, carriages */
-      bed("pink","bandpass",760,0.013,[0.1,0.005,"g"],0.5),
-      bed("brown","lowpass",210,0.024),
-      ev("bird",[4,10],0.055), ev("knock",[7,16],0.03), ev("carFar",[12,26],0.04) ],
-    "palermo:1": [ /* Cathedral Square, morning */
-      bed("pink","bandpass",700,0.011,[0.09,0.004,"g"],0.5),
-      bed("brown","lowpass",190,0.020),
-      ev("bell",[45,90],0.12), ev("bird",[5,12],0.05), ev("flutter",[9,20],0.04) ],
-    "palermo:2": [ /* Piazza Bologni, cafe square */
-      bed("pink","bandpass",820,0.012,[0.1,0.005,"g"],0.45),
-      ev("murmurSwell",[12,24],0.03), ev("bird",[6,14],0.045), ev("carFar",[16,34],0.03) ],
-    "palermo:3": [ /* Quattro Canti, crossing of the two axes */
-      bed("brown","lowpass",230,0.032,[0.05,0.010,"g"]),
-      bed("pink","bandpass",900,0.010,[0.11,0.004,"g"],0.5),
-      ev("car",[8,18],0.05), ev("bird",[6,14],0.04) ],
-    "palermo:4": [ /* Old Quarter Lane, street life */
-      bed("pink","bandpass",780,0.010,[0.09,0.004,"g"],0.5),
-      ev("bird",[4,11],0.055), ev("murmurSwell",[16,30],0.028), ev("knock",[14,28],0.025) ],
-    "palermo:5": [ /* Stone Alley, medieval shade */
-      bed("pink","lowpass",380,0.016,[0.06,0.005,"g"]),
-      ev("bird",[7,16],0.04), ev("drip",[16,34],0.03) ],
-    "palermo:6": [ /* Giardino Garibaldi, ficus shade */
-      bed("white","highpass",5600,0.008,[0.1,0.003,"g"]),
-      bed("pink","bandpass",640,0.010,[0.08,0.004,"g"],0.5),
-      ev("bird",[3,9],0.06), ev("gravel",[8,18],0.035) ],
-    "palermo:7": [ /* The Banyan, under the canopy */
-      bed("white","highpass",5200,0.009,[0.09,0.004,"g"]),
-      bed("pink","lowpass",420,0.014,[0.07,0.005,"g"]),
-      ev("bird",[3,8],0.065), ev("flutter",[10,22],0.035) ],
-    "palermo:8": [ /* Mondello Beach, open sea */
-      bed("pink","lowpass",620,0.085,[0.07,0.020,"g"]),
-      bed("white","highpass",6400,0.007,[0.12,0.003,"g"]),
-      ev("lap",[2.5,6],0.04), ev("gull",[8,18],0.055) ],
-
-    /* ---- Berlin: a capital rebuilt ---- */
-    "berlin:0": [ /* Rotes Rathaus, dawn square */
-      bed("brown","lowpass",200,0.028,[0.05,0.009,"g"]),
-      bed("pink","bandpass",720,0.010,[0.09,0.004,"g"],0.5),
-      ev("bird",[5,12],0.05), ev("carFar",[14,30],0.04) ],
-    "berlin:1": [ /* Spree Bank, still water */
-      bed("pink","lowpass",480,0.045,[0.08,0.013,"g"]),
-      ev("lap",[3,8],0.035), ev("bird",[5,12],0.05), ev("boat",[40,80],0.04) ],
-    "berlin:2": [ /* Gendarmenmarkt, wet stone, overcast */
-      bed("pink","bandpass",760,0.012,[0.1,0.005,"g"],0.45),
-      bed("brown","lowpass",210,0.022),
-      ev("gravel",[6,14],0.04), ev("bell",[55,100],0.09), ev("bird",[8,18],0.04) ],
-    "berlin:3": [ /* Potsdamer Platz, traffic junction */
-      bed("brown","lowpass",250,0.042,[0.05,0.012,"g"]),
-      bed("pink","bandpass",950,0.012,[0.11,0.005,"g"],0.5),
-      ev("car",[4,10],0.07), ev("carFar",[8,18],0.045) ],
-    "berlin:4": [ /* Tiergarten meadow, autumn */
-      bed("white","highpass",5800,0.007,[0.1,0.003,"g"]),
-      bed("pink","bandpass",560,0.012,[0.07,0.005,"g"],0.6),
-      ev("bird",[4,11],0.055) ],
-    "berlin:5": [ /* Ahornsteig, maple path */
-      bed("white","highpass",5400,0.008,[0.09,0.003,"g"]),
-      ev("gravel",[7,16],0.04), ev("bird",[5,13],0.05) ],
-    "berlin:6": [ /* Platz der Republik, open lawn, wind */
-      bed("pink","bandpass",500,0.026,[0.06,210,"hz"],1.0),
-      bed("brown","lowpass",190,0.020),
-      ev("bird",[7,16],0.04), ev("carFar",[18,38],0.035) ],
-    "berlin:7": [ /* Paul-Löbe-Haus, glass hall hush */
-      bed("pink","lowpass",340,0.018,[0.05,0.006,"g"]),
-      bed("pink","bandpass",600,0.010,[0.07,0.004,"g"],0.4),
-      ev("murmurSwell",[18,34],0.025) ],
-    "berlin:8": [ /* Government Quarter at Night, Spree reflections */
-      bed("pink","lowpass",460,0.040,[0.08,0.012,"g"]),
-      bed("brown","lowpass",170,0.024,[0.04,0.008,"g"]),
-      hum(50,0.005),
-      ev("lap",[3,8],0.035), ev("carFar",[22,45],0.03) ],
-
-    /* ---- London icons ---- */
-    "london:0": [ /* Westminster Bridge, golden hour over the Thames */
-      bed("pink","lowpass",540,0.055,[0.08,0.014,"g"]),
-      bed("brown","lowpass",210,0.028),
-      ev("lap",[3,8],0.03), ev("car",[7,16],0.05), ev("bell",[60,110],0.09) ],
-    "london:1": [ /* Blue Bridge, St James's Park lake */
-      bed("pink","lowpass",460,0.035,[0.08,0.010,"g"]),
-      bed("white","highpass",5600,0.007,[0.1,0.003,"g"]),
-      ev("bird",[3,9],0.06), ev("lap",[4,10],0.025) ],
-    "london:2": [ /* King's Cross concourse, travellers under the diagrid */
-      bed("pink","bandpass",680,0.020,[0.07,0.006,"g"],0.5),
-      bed("brown","lowpass",240,0.030),
-      ev("murmurSwell",[6,14],0.045), ev("gravel",[8,18],0.03) ],
-    "london:3": [ /* Leadenhall Market, empty Victorian arcade */
-      bed("pink","bandpass",720,0.012,[0.08,0.004,"g"],0.5),
-      ev("bird",[8,18],0.035), ev("gravel",[10,22],0.03) ],
-    "london:4": [ /* St Mary Abchurch, Wren church hush */
-      bed("pink","lowpass",300,0.016,[0.05,0.005,"g"]),
-      ev("bell",[70,130],0.07) ],
-    "london:5": [ /* Brompton Oratory, baroque stillness */
-      bed("pink","lowpass",320,0.018,[0.05,0.006,"g"]),
-      bed("pink","bandpass",540,0.010,[0.07,0.004,"g"],0.4),
-      ev("bell",[80,140],0.06) ],
-
-    /* ---- Dresden ---- */
-    "dresden:0": [ /* Theaterplatz, Semperoper square */
-      bed("pink","bandpass",740,0.011,[0.09,0.004,"g"],0.5),
-      bed("brown","lowpass",200,0.022),
-      ev("bird",[6,14],0.045), ev("bell",[55,100],0.09), ev("carFar",[16,34],0.03) ],
-    "dresden:1": [ /* Georgentor vaulted passage */
-      bed("pink","lowpass",340,0.020,[0.06,0.006,"g"]),
-      ev("gravel",[9,20],0.035), ev("drip",[18,36],0.025) ],
-    "dresden:2": [ /* Zwinger moat pond, autumn */
-      bed("pink","lowpass",440,0.030,[0.08,0.009,"g"]),
-      bed("white","highpass",5800,0.006,[0.1,0.003,"g"]),
-      ev("bird",[5,12],0.05), ev("lap",[4,10],0.025) ],
-    "dresden:3": [ /* Dresden Hauptbahnhof at night */
-      bed("pink","bandpass",620,0.016,[0.07,0.005,"g"],0.5),
-      bed("brown","lowpass",230,0.028),
-      hum(50,0.006),
-      ev("train",[50,100],0.10), ev("murmurSwell",[20,40],0.025) ],
-    "dresden:4": [ /* Zwinger at night, floodlit baroque */
-      bed("brown","lowpass",170,0.026,[0.04,0.008,"g"]),
-      bed("pink","bandpass",700,0.009,[0.08,0.003,"g"],0.5),
-      ev("bell",[65,120],0.09), ev("gravel",[12,26],0.025) ],
-
-    /* ---- Hamburg ---- */
-    "hamburg:0": [ /* Speicherstadt canal, warehouse water */
-      bed("pink","lowpass",470,0.042,[0.08,0.012,"g"]),
-      ev("lap",[3,8],0.035), ev("gull",[9,20],0.05), ev("boat",[45,90],0.04) ],
-    "hamburg:1": [ /* Rathaus at night, wet square */
-      bed("brown","lowpass",185,0.030,[0.05,0.009,"g"]),
-      bed("pink","bandpass",760,0.010,[0.09,0.004,"g"],0.5),
-      ev("bell",[60,110],0.10), ev("carFar",[18,38],0.035) ],
-    "hamburg:2": [ /* Binnenalster, grey lake air */
-      bed("pink","lowpass",450,0.038,[0.08,0.011,"g"]),
-      bed("white","highpass",5600,0.006,[0.1,0.003,"g"]),
-      ev("gull",[8,18],0.05), ev("lap",[4,9],0.03), ev("bird",[7,16],0.04) ],
-    "hamburg:3": [ /* Hamburg Hauptbahnhof, busy halls */
-      bed("pink","bandpass",700,0.022,[0.07,0.007,"g"],0.5),
-      bed("brown","lowpass",250,0.034),
-      ev("murmurSwell",[5,12],0.05), ev("train",[40,80],0.09) ],
-    "hamburg:4": [ /* Hansaplatz at night, St Georg */
-      bed("brown","lowpass",200,0.028,[0.05,0.009,"g"]),
-      bed("pink","bandpass",820,0.010,[0.1,0.004,"g"],0.5),
-      ev("murmurSwell",[14,28],0.03), ev("carFar",[12,26],0.04) ],
-
-    /* ---- Düsseldorf ---- */
-    "dusseldorf:0": [ /* Königsallee canal, chestnut shade */
-      bed("pink","bandpass",720,0.011,[0.09,0.004,"g"],0.5),
-      bed("brown","lowpass",210,0.024),
-      ev("bird",[4,11],0.055), ev("carFar",[10,24],0.04), ev("lap",[6,14],0.02) ],
-    "dusseldorf:1": [ /* Schadowplatz, quiet modern square */
-      bed("pink","bandpass",780,0.010,[0.1,0.004,"g"],0.45),
-      ev("bird",[7,16],0.04), ev("carFar",[16,34],0.03) ],
-    "dusseldorf:2": [ /* Neuer Zollhof at dusk, media harbour */
-      bed("pink","lowpass",480,0.040,[0.08,0.012,"g"]),
-      bed("brown","lowpass",190,0.024),
-      ev("lap",[3,8],0.035), ev("gull",[12,26],0.04), ev("carFar",[20,42],0.03) ],
-    "dusseldorf:3": [ /* Harbour Bridge, basin water */
-      bed("pink","lowpass",500,0.045,[0.08,0.013,"g"]),
-      ev("lap",[3,8],0.035), ev("bird",[6,14],0.045) ],
-    "dusseldorf:4": [ /* Between bridges, Rhine meadows wind */
-      bed("pink","bandpass",520,0.028,[0.06,220,"hz"],1.0),
-      bed("white","highpass",6000,0.006,[0.08,0.003,"g"]),
-      ev("bird",[6,15],0.045), ev("carFar",[14,30],0.04) ],
-    "dusseldorf:5": [ /* Under the bridge at sunrise, Rhine light */
-      bed("pink","lowpass",540,0.050,[0.08,0.014,"g"]),
-      bed("brown","lowpass",200,0.026,[0.05,0.008,"g"]),
-      ev("bird",[3,9],0.06), ev("lap",[4,10],0.03), ev("boat",[50,100],0.04) ],
-
-    /* ---- Cape Town / Table Mountain ---- */
-    "capetown:0": [ /* Blouberg Beach, surf and distant mountain */
-      bed("pink","lowpass",520,0.060,[0.07,0.016,"g"]),
-      ev("lap",[2,6],0.04), ev("gull",[8,18],0.05) ],
-    "capetown:1": [ /* Signal Hill dawn, city below */
-      bed("pink","bandpass",560,0.026,[0.06,200,"hz"],1.0),
-      bed("brown","lowpass",210,0.020),
-      ev("bird",[5,12],0.05), ev("carFar",[18,40],0.03) ],
-    "capetown:2": [ /* Table Mountain summit, wind over rock */
-      bed("pink","bandpass",500,0.034,[0.05,240,"hz"],1.0),
-      ev("bird",[10,24],0.035) ],
-    "capetown:3": [ /* Summit plateau fynbos */
-      bed("pink","bandpass",540,0.028,[0.06,220,"hz"],1.0),
-      bed("white","highpass",6000,0.005,[0.08,0.002,"g"]),
-      ev("bird",[6,15],0.05) ],
-    "capetown:4": [ /* Rhodes Memorial, stone terrace */
-      bed("pink","bandpass",700,0.010,[0.09,0.004,"g"],0.5),
-      ev("bird",[5,13],0.05), ev("gravel",[12,26],0.025) ],
-
-    /* ---- Kyoto, Kennin-ji ---- */
-    "kyoto:0": [ /* Garden corridor, moss and wood */
-      bed("pink","bandpass",760,0.008,[0.1,0.003,"g"],0.5),
-      ev("bird",[4,11],0.045), ev("gravel",[14,30],0.02) ],
-    "kyoto:1": [ /* Dragon hall, deep hush */
-      bed("pink","lowpass",280,0.014,[0.05,0.004,"g"]),
-      ev("bell",[80,140],0.05) ],
-    "kyoto:2": [ /* Rock garden veranda */
-      bed("pink","bandpass",780,0.008,[0.1,0.003,"g"],0.5),
-      ev("bird",[6,15],0.04) ],
-    "kyoto:3": [ /* Arashiyama river */
-      bed("pink","lowpass",480,0.048,[0.08,0.013,"g"]),
-      ev("lap",[3,8],0.035), ev("bird",[5,13],0.05) ],
-
-    /* ---- Cinque Terre, Manarola ---- */
-    "cinqueterre:0": [ /* Harbour view, sea below */
-      bed("pink","lowpass",500,0.042,[0.08,0.012,"g"]),
-      ev("gull",[7,16],0.05), ev("lap",[4,10],0.025), ev("bell",[60,110],0.06) ],
-    "cinqueterre:1": [ /* Mosaic tunnel, tiled echo */
-      bed("pink","bandpass",640,0.016,[0.07,0.005,"g"],0.5),
-      ev("gravel",[8,18],0.03), ev("drip",[16,34],0.025) ],
-    "cinqueterre:2": [ /* Terraced hillsides, vines and sea air */
-      bed("pink","bandpass",580,0.022,[0.06,200,"hz"],1.0),
-      ev("bird",[5,13],0.05), ev("gull",[14,30],0.035) ],
-    "cinqueterre:3": [ /* Manarola at night, wet piazza */
-      bed("brown","lowpass",185,0.026,[0.05,0.008,"g"]),
-      bed("pink","lowpass",460,0.020,[0.08,0.006,"g"]),
-      ev("lap",[4,10],0.03), ev("bell",[70,120],0.07) ],
-
-    /* ---- Cape Peninsula ---- */
-    "peninsula:0": [ /* Victoria Road sunset */
-      bed("pink","lowpass",510,0.050,[0.07,0.014,"g"]),
-      ev("lap",[3,8],0.035), ev("carFar",[12,28],0.035) ],
-    "peninsula:1": [ /* Chapman's Peak rock cutting */
-      bed("pink","bandpass",520,0.026,[0.06,220,"hz"],1.0),
-      ev("carFar",[10,24],0.04), ev("bird",[12,28],0.03) ],
-    "peninsula:2": [ /* Fish Hoek beach, misty bay */
-      bed("pink","lowpass",500,0.055,[0.07,0.015,"g"]),
-      ev("lap",[2,7],0.04), ev("gull",[9,20],0.045) ],
-    "peninsula:3": [ /* Simon's Town harbour */
-      bed("pink","lowpass",470,0.040,[0.08,0.011,"g"]),
-      ev("lap",[3,8],0.035), ev("gull",[7,16],0.05), ev("knock",[6,14],0.03) ],
-    "peninsula:4": [ /* Boulders, granite and penguins */
-      bed("pink","lowpass",490,0.045,[0.08,0.012,"g"]),
-      ev("lap",[3,8],0.035), ev("gull",[8,18],0.045) ],
-    "peninsula:5": [ /* Pink sunrise over the cape */
-      bed("pink","bandpass",540,0.026,[0.06,200,"hz"],1.0),
-      ev("bird",[6,15],0.045) ],
-    "peninsula:6": [ /* White cliff top, two oceans wind */
-      bed("pink","bandpass",480,0.038,[0.05,260,"hz"],1.0),
-      bed("pink","lowpass",420,0.030,[0.07,0.010,"g"]),
-      ev("gull",[12,28],0.035) ],
-
-    /* ---- Drakensberg ---- */
-    "drakensberg:0": [ /* Champagne Castle trail, grassland */
-      bed("pink","bandpass",560,0.024,[0.06,200,"hz"],1.0),
-      ev("bird",[5,13],0.05), ev("gravel",[10,22],0.025) ],
-    "drakensberg:1": [ /* Sterkspruit Falls viewpoint */
-      bed("pink","lowpass",520,0.038,[0.08,0.010,"g"]),
-      ev("bird",[5,13],0.05) ],
-    "drakensberg:2": [ /* Crystal Falls pool */
-      bed("pink","lowpass",560,0.052,[0.08,0.014,"g"]),
-      ev("bird",[4,11],0.055), ev("lap",[3,8],0.03) ],
-    "drakensberg:3": [ /* Blue Grotto */
-      bed("pink","lowpass",500,0.040,[0.08,0.011,"g"]),
-      ev("drip",[8,20],0.03), ev("bird",[7,17],0.04) ],
-    "drakensberg:4": [ /* Hiker's Cave */
-      bed("pink","lowpass",300,0.018,[0.05,0.005,"g"]),
-      ev("drip",[10,24],0.03), ev("bird",[16,34],0.025) ],
-    "drakensberg:5": [ /* Mossy forest stream */
-      bed("pink","lowpass",540,0.042,[0.08,0.012,"g"]),
-      bed("white","highpass",6200,0.006,[0.09,0.003,"g"]),
-      ev("bird",[3,9],0.06), ev("lap",[4,10],0.025) ],
-    "drakensberg:6": [ /* High Berg, thin wind */
-      bed("pink","bandpass",460,0.034,[0.05,240,"hz"],1.0),
-      ev("bird",[14,32],0.03) ],
-    "washington:0": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "washington:1": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "washington:2": [ /* park */
-      bed("pink","lowpass",520,0.032,[0.07,0.010,"g"]),
-      ev("bird",[5,12],0.05) ],
-    "washington:3": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "washington:4": [ /* park */
-      bed("pink","lowpass",520,0.032,[0.07,0.010,"g"]),
-      ev("bird",[5,12],0.05) ],
-    "washington:5": [ /* park */
-      bed("pink","lowpass",520,0.032,[0.07,0.010,"g"]),
-      ev("bird",[5,12],0.05) ],
-    "georgetown:0": [ /* river */
-      bed("pink","lowpass",480,0.048,[0.08,0.013,"g"]),
-      ev("lap",[3,8],0.035), ev("bird",[6,14],0.04) ],
-    "georgetown:1": [ /* river */
-      bed("pink","lowpass",480,0.048,[0.08,0.013,"g"]),
-      ev("lap",[3,8],0.035), ev("bird",[6,14],0.04) ],
-    "georgetown:2": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "georgetown:3": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "georgetown:4": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "georgetown:5": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "grandcanyon:0": [ /* wind */
-      bed("pink","bandpass",560,0.024,[0.06,200,"hz"],1.0),
-      ev("bird",[7,16],0.045) ],
-    "grandcanyon:1": [ /* wind */
-      bed("pink","bandpass",560,0.024,[0.06,200,"hz"],1.0),
-      ev("bird",[7,16],0.045) ],
-    "grandcanyon:2": [ /* wind */
-      bed("pink","bandpass",560,0.024,[0.06,200,"hz"],1.0),
-      ev("bird",[7,16],0.045) ],
-    "grandcanyon:3": [ /* river */
-      bed("pink","lowpass",480,0.048,[0.08,0.013,"g"]),
-      ev("lap",[3,8],0.035), ev("bird",[6,14],0.04) ],
-    "grandcanyon:4": [ /* falls */
-      bed("pink","lowpass",900,0.085,[0.06,0.016,"g"]),
-      bed("white","highpass",4000,0.012),
-      ev("gull",[7,16],0.05) ],
-    "athens:0": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "athens:1": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "niagara:0": [ /* falls */
-      bed("pink","lowpass",900,0.085,[0.06,0.016,"g"]),
-      bed("white","highpass",4000,0.012),
-      ev("gull",[7,16],0.05) ],
-    "niagara:1": [ /* falls */
-      bed("pink","lowpass",900,0.085,[0.06,0.016,"g"]),
-      bed("white","highpass",4000,0.012),
-      ev("gull",[7,16],0.05) ],
-    "niagara:2": [ /* falls */
-      bed("pink","lowpass",900,0.085,[0.06,0.016,"g"]),
-      bed("white","highpass",4000,0.012),
-      ev("gull",[7,16],0.05) ],
-    "niagara:3": [ /* falls */
-      bed("pink","lowpass",900,0.085,[0.06,0.016,"g"]),
-      bed("white","highpass",4000,0.012),
-      ev("gull",[7,16],0.05) ],
-    "amsterdam:0": [ /* river */
-      bed("pink","lowpass",480,0.048,[0.08,0.013,"g"]),
-      ev("lap",[3,8],0.035), ev("bird",[6,14],0.04) ],
-    "amsterdam:1": [ /* metro */
-      bed("pink","lowpass",300,0.030,[0.05,0.008,"g"]),
-      ev("train",[25,45],0.06) ],
-    "amsterdam:2": [ /* park */
-      bed("pink","lowpass",520,0.032,[0.07,0.010,"g"]),
-      ev("bird",[5,12],0.05) ],
-    "amsterdam:3": [ /* park */
-      bed("pink","lowpass",520,0.032,[0.07,0.010,"g"]),
-      ev("bird",[5,12],0.05) ],
-    "amsterdam:4": [ /* park */
-      bed("pink","lowpass",520,0.032,[0.07,0.010,"g"]),
-      ev("bird",[5,12],0.05) ],
-    "tulsa:0": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "tulsa:1": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "tulsa:2": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "tulsa:3": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "tulsa:4": [ /* park */
-      bed("pink","lowpass",520,0.032,[0.07,0.010,"g"]),
-      ev("bird",[5,12],0.05) ],
-    "tulsa:5": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "beijing:0": [ /* city */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("car",[7,16],0.05), ev("bird",[6,14],0.04) ],
-    "beijing:1": [ /* park */
-      bed("pink","lowpass",520,0.032,[0.07,0.010,"g"]),
-      ev("bird",[5,12],0.05) ],
-    "beijing:2": [ /* wind */
-      bed("pink","bandpass",560,0.024,[0.06,200,"hz"],1.0),
-      ev("bird",[7,16],0.045) ],
-    "bellapais:0": [ /* wind */
-      bed("pink","bandpass",560,0.024,[0.06,200,"hz"],1.0),
-      ev("bird",[7,16],0.045) ],
-    "bellapais:1": [ /* wind */
-      bed("pink","bandpass",560,0.024,[0.06,200,"hz"],1.0),
-      ev("bird",[7,16],0.045) ],
-    "graaffreinet:0": [ /* dawn lake */
-      bed("pink","lowpass",500,0.040,[0.08,0.012,"g"]),
-      ev("bird",[4,10],0.05), ev("lap",[3,8],0.03) ],
-    "graaffreinet:1": [ /* dam wall */
-      bed("pink","bandpass",560,0.024,[0.06,200,"hz"],1.0),
-      ev("bird",[6,14],0.045), ev("lap",[4,9],0.025) ],
-    "graaffreinet:2": [ /* church interior hush */
-      bed("brown","lowpass",150,0.028,[0.04,0.008,"g"]),
-      ev("bell",[45,90],0.10) ],
-    "graaffreinet:3": [ /* gravel road */
-      bed("pink","bandpass",600,0.022,[0.07,220,"hz"],1.0),
-      ev("bird",[5,12],0.05), ev("gravel",[8,18],0.035) ],
-    "graaffreinet:4": [ /* valley wind */
-      bed("pink","bandpass",520,0.030,[0.05,260,"hz"],1.1),
-      ev("bird",[8,18],0.04) ],
-    "graaffreinet:5": [ /* sunset hill */
-      bed("pink","bandpass",540,0.024,[0.06,200,"hz"],1.0),
-      ev("bird",[7,16],0.045), ev("cricket",[10,22],0.03) ],
-    "saxonswitzerland:0": [ /* rock castle gorge */
-      bed("pink","bandpass",580,0.024,[0.06,200,"hz"],1.0),
-      ev("bird",[4,10],0.055) ],
-    "saxonswitzerland:1": [ /* gamrig plateau */
-      bed("pink","bandpass",620,0.020,[0.08,240,"hz"],1.0),
-      ev("bird",[3,8],0.06) ],
-    "saxonswitzerland:2": [ /* labyrinth shade */
-      bed("pink","lowpass",520,0.028,[0.07,0.010,"g"]),
-      ev("bird",[4,11],0.05), ev("gravel",[7,15],0.04) ],
-    "saxonswitzerland:3": [ /* pine slope */
-      bed("pink","bandpass",700,0.018,[0.09,300,"hz"],0.9),
-      ev("bird",[3,9],0.055) ],
-    "saxonswitzerland:4": [ /* pillars */
-      bed("pink","bandpass",560,0.024,[0.06,200,"hz"],1.0),
-      ev("bird",[5,12],0.05), ev("gravel",[9,20],0.03) ],
-    "dublin:0": [ /* docklands quay */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("brown","lowpass",210,0.024),
-      ev("gull",[6,14],0.05), ev("lap",[3,8],0.03), ev("car",[9,20],0.04) ],
-    "dublin:1": [ /* poolbeg dunes */
-      bed("pink","bandpass",600,0.032,[0.07,280,"hz"],1.0),
-      ev("gull",[5,12],0.06), ev("lap",[4,10],0.03) ],
-    "dublin:2": [ /* castle vault */
-      bed("brown","lowpass",160,0.030,[0.04,0.008,"g"]),
-      ev("bird",[6,14],0.045), ev("drip",[12,26],0.03) ],
-    "dublin:3": [ /* dalkey view */
-      bed("pink","bandpass",580,0.026,[0.06,220,"hz"],1.0),
-      ev("gull",[7,16],0.05), ev("bird",[5,12],0.04) ],
-    "dublin:4": [ /* smelting tower hill */
-      bed("pink","bandpass",560,0.028,[0.06,240,"hz"],1.0),
-      ev("bird",[5,12],0.05) ],
-    "stuttgart:0": [ /* rotunda hush */
-      bed("brown","lowpass",150,0.026,[0.04,0.008,"g"]),
-      ev("drip",[16,34],0.025) ],
-    "stuttgart:1": [ /* chinese garden pond */
-      bed("pink","lowpass",520,0.030,[0.08,0.010,"g"]),
-      ev("bird",[3,8],0.06), ev("lap",[4,10],0.025) ],
-    "stuttgart:2": [ /* killesberg park */
-      bed("pink","lowpass",520,0.032,[0.07,0.010,"g"]),
-      ev("bird",[4,10],0.055), ev("gravel",[8,18],0.035) ],
-    "stuttgart:3": [ /* viewpoint path */
-      bed("pink","bandpass",580,0.024,[0.06,220,"hz"],1.0),
-      ev("bird",[5,12],0.05), ev("car",[14,30],0.03) ],
-    "stuttgart:4": [ /* solitude night */
-      bed("brown","lowpass",160,0.030,[0.04,0.008,"g"]),
-      ev("cricket",[8,18],0.035), ev("car",[20,45],0.03) ],
-    "blaubeuren:0": [ /* snowy church square at night */
-      bed("brown","lowpass",160,0.032,[0.04,0.008,"g"]),
-      bed("pink","bandpass",700,0.010,[0.08,0.004,"g"],0.5),
-      ev("bell",[45,90],0.10), ev("gravel",[8,18],0.03) ],
-    "blaubeuren:1": [ /* ruckenkreuz summit grass */
-      bed("pink","bandpass",600,0.026,[0.07,0.010,"g"]),
-      ev("bird",[5,12],0.05) ],
-    "blaubeuren:2": [ /* kloetzle blei crag over town */
-      bed("pink","bandpass",580,0.024,[0.06,220,"hz"],1.0),
-      ev("bird",[4,10],0.055), ev("bell",[55,100],0.06) ],
-    "blaubeuren:3": [ /* outskirts crags and pines */
-      bed("pink","lowpass",520,0.028,[0.07,0.010,"g"]),
-      ev("bird",[4,11],0.05), ev("gravel",[7,15],0.035) ],
-    "blaubeuren:4": [ /* dry alb hillside sun */
-      bed("pink","bandpass",640,0.020,[0.08,260,"hz"],1.0),
-      ev("bird",[3,9],0.06), ev("cricket",[9,20],0.025) ],
-    "blaubeuren:5": [ /* blau river meadow */
-      bed("pink","lowpass",540,0.045,[0.08,0.012,"g"]),
-      bed("white","highpass",6000,0.006,[0.10,0.003,"g"]),
-      ev("bird",[3,8],0.06), ev("lap",[3,7],0.03) ],
-    "petra:0": [ /* gallery: The Siq */
-      bed("pink","bandpass",560,0.024,[0.06,220,"hz"],1.0),
-      ev("bird",[6,14],0.04), ev("gravel",[9,18],0.03) ],
-    "petra:1": [ /* gallery: The Treasury */
-      bed("pink","bandpass",560,0.024,[0.06,220,"hz"],1.0),
-      ev("bird",[6,14],0.04), ev("gravel",[9,18],0.03) ],
-    "petra:2": [ /* gallery: Street of Facades */
-      bed("pink","bandpass",560,0.024,[0.06,220,"hz"],1.0),
-      ev("bird",[6,14],0.04), ev("gravel",[9,18],0.03) ],
-    "petra:3": [ /* gallery: The Theatre */
-      bed("pink","bandpass",560,0.024,[0.06,220,"hz"],1.0),
-      ev("bird",[6,14],0.04), ev("gravel",[9,18],0.03) ],
-    "petra:4": [ /* gallery: Royal Tombs */
-      bed("pink","bandpass",560,0.024,[0.06,220,"hz"],1.0),
-      ev("bird",[6,14],0.04), ev("gravel",[9,18],0.03) ],
-    "petra:5": [ /* gallery: Great Temple */
-      bed("pink","bandpass",560,0.024,[0.06,220,"hz"],1.0),
-      ev("bird",[6,14],0.04), ev("gravel",[9,18],0.03) ],
-    "petra:6": [ /* gallery: The Monastery */
-      bed("pink","bandpass",560,0.024,[0.06,220,"hz"],1.0),
-      ev("bird",[6,14],0.04), ev("gravel",[9,18],0.03) ],
-    "petra:7": [ /* gallery: Treasury Viewpoint */
-      bed("pink","bandpass",560,0.024,[0.06,220,"hz"],1.0),
-      ev("bird",[6,14],0.04), ev("gravel",[9,18],0.03) ],
-    "rio:0": [ /* gallery: Corcovado Summit */
-      bed("pink","bandpass",600,0.026,[0.07,240,"hz"],1.0),
-      ev("bird",[4,10],0.05), ev("gull",[9,18],0.04) ],
-    "rio:1": [ /* gallery: Face and Outstretched Arms */
-      bed("pink","bandpass",600,0.026,[0.07,240,"hz"],1.0),
-      ev("bird",[4,10],0.05), ev("gull",[9,18],0.04) ],
-    "rio:2": [ /* gallery: The Viewing Platform */
-      bed("pink","bandpass",600,0.026,[0.07,240,"hz"],1.0),
-      ev("bird",[4,10],0.05), ev("gull",[9,18],0.04) ],
-    "rio:3": [ /* gallery: Tijuca Forest */
-      bed("pink","bandpass",600,0.026,[0.07,240,"hz"],1.0),
-      ev("bird",[4,10],0.05), ev("gull",[9,18],0.04) ],
-    "rio:4": [ /* gallery: Sugarloaf Mountain View */
-      bed("pink","bandpass",600,0.026,[0.07,240,"hz"],1.0),
-      ev("bird",[4,10],0.05), ev("gull",[9,18],0.04) ],
-    "rio:5": [ /* gallery: Copacabana and Ipanema */
-      bed("pink","bandpass",600,0.026,[0.07,240,"hz"],1.0),
-      ev("bird",[4,10],0.05), ev("gull",[9,18],0.04) ],
-    "rio:6": [ /* gallery: The Cog Railway */
-      bed("pink","bandpass",600,0.026,[0.07,240,"hz"],1.0),
-      ev("bird",[4,10],0.05), ev("gull",[9,18],0.04) ],
-    "machupicchu:0": [ /* gallery: The Classic Postcard Viewpoint */
-      bed("pink","lowpass",520,0.030,[0.08,0.010,"g"]),
-      ev("bird",[3,8],0.055) ],
-    "machupicchu:1": [ /* gallery: The Agricultural Terraces */
-      bed("pink","lowpass",520,0.030,[0.08,0.010,"g"]),
-      ev("bird",[3,8],0.055) ],
-    "machupicchu:2": [ /* gallery: Temple of the Sun */
-      bed("pink","lowpass",520,0.030,[0.08,0.010,"g"]),
-      ev("bird",[3,8],0.055) ],
-    "machupicchu:3": [ /* gallery: The Intihuatana Stone */
-      bed("pink","lowpass",520,0.030,[0.08,0.010,"g"]),
-      ev("bird",[3,8],0.055) ],
-    "machupicchu:4": [ /* gallery: The Sacred Plaza */
-      bed("pink","lowpass",520,0.030,[0.08,0.010,"g"]),
-      ev("bird",[3,8],0.055) ],
-    "machupicchu:5": [ /* gallery: The Residential Sector */
-      bed("pink","lowpass",520,0.030,[0.08,0.010,"g"]),
-      ev("bird",[3,8],0.055) ],
-    "machupicchu:6": [ /* gallery: Intipunku, the Sun Gate */
-      bed("pink","lowpass",520,0.030,[0.08,0.010,"g"]),
-      ev("bird",[3,8],0.055) ],
-    "machupicchu:7": [ /* gallery: Huayna Picchu, the Young Peak */
-      bed("pink","lowpass",520,0.030,[0.08,0.010,"g"]),
-      ev("bird",[3,8],0.055) ],
-    "chichenitza:0": [ /* gallery: El Castillo */
-      bed("pink","lowpass",540,0.028,[0.08,0.010,"g"]),
-      ev("bird",[3,9],0.055), ev("cricket",[8,18],0.03) ],
-    "chichenitza:1": [ /* gallery: Great Ball Court */
-      bed("pink","lowpass",540,0.028,[0.08,0.010,"g"]),
-      ev("bird",[3,9],0.055), ev("cricket",[8,18],0.03) ],
-    "chichenitza:2": [ /* gallery: Temple of the Warriors and Thousand Columns */
-      bed("pink","lowpass",540,0.028,[0.08,0.010,"g"]),
-      ev("bird",[3,9],0.055), ev("cricket",[8,18],0.03) ],
-    "chichenitza:3": [ /* gallery: Sacred Cenote */
-      bed("pink","lowpass",540,0.028,[0.08,0.010,"g"]),
-      ev("bird",[3,9],0.055), ev("cricket",[8,18],0.03) ],
-    "chichenitza:4": [ /* gallery: El Caracol */
-      bed("pink","lowpass",540,0.028,[0.08,0.010,"g"]),
-      ev("bird",[3,9],0.055), ev("cricket",[8,18],0.03) ],
-    "chichenitza:5": [ /* gallery: Las Monjas, the Nunnery */
-      bed("pink","lowpass",540,0.028,[0.08,0.010,"g"]),
-      ev("bird",[3,9],0.055), ev("cricket",[8,18],0.03) ],
-    "chichenitza:6": [ /* gallery: Ossuary and Platform of Skulls */
-      bed("pink","lowpass",540,0.028,[0.08,0.010,"g"]),
-      ev("bird",[3,9],0.055), ev("cricket",[8,18],0.03) ],
-    "tajmahal:0": [ /* gallery: The Great Gate */
-      bed("pink","lowpass",500,0.026,[0.07,0.009,"g"]),
-      ev("bird",[4,10],0.05), ev("lap",[5,11],0.025) ],
-    "tajmahal:1": [ /* gallery: Charbagh Gardens and Reflecting Pool */
-      bed("pink","lowpass",500,0.026,[0.07,0.009,"g"]),
-      ev("bird",[4,10],0.05), ev("lap",[5,11],0.025) ],
-    "tajmahal:2": [ /* gallery: The Mausoleum Front */
-      bed("pink","lowpass",500,0.026,[0.07,0.009,"g"]),
-      ev("bird",[4,10],0.05), ev("lap",[5,11],0.025) ],
-    "tajmahal:3": [ /* gallery: Dome and Minarets */
-      bed("pink","lowpass",500,0.026,[0.07,0.009,"g"]),
-      ev("bird",[4,10],0.05), ev("lap",[5,11],0.025) ],
-    "tajmahal:4": [ /* gallery: The Mosque */
-      bed("pink","lowpass",500,0.026,[0.07,0.009,"g"]),
-      ev("bird",[4,10],0.05), ev("lap",[5,11],0.025) ],
-    "tajmahal:5": [ /* gallery: The Jawab */
-      bed("pink","lowpass",500,0.026,[0.07,0.009,"g"]),
-      ev("bird",[4,10],0.05), ev("lap",[5,11],0.025) ],
-    "tajmahal:6": [ /* gallery: Yamuna River and Mehtab Bagh */
-      bed("pink","lowpass",500,0.026,[0.07,0.009,"g"]),
-      ev("bird",[4,10],0.05), ev("lap",[5,11],0.025) ],
-    "tajmahal:7": [ /* gallery: Inlay and Calligraphy Detail */
-      bed("pink","lowpass",500,0.026,[0.07,0.009,"g"]),
-      ev("bird",[4,10],0.05), ev("lap",[5,11],0.025) ]
-  };
-  var DEFAULT_SCENE = [
-    bed("pink","lowpass",520,0.035,[0.08,0.010,"g"]),
-    bed("brown","lowpass",190,0.020),
-    ev("bird",[6,14],0.045) ];
 
   /* ---------- era soundscapes: imagined reconstructions ----------
      No recordings exist for these years. Each scene is a plausible
@@ -15200,15 +14512,23 @@ var Sound = (function(){
       comp.threshold.value = -24; comp.ratio.value = 6;
       comp.connect(ctx.destination);
       master = ctx.createGain();
-      master.gain.value = enabled ? 0.9 : 0;
+      master.gain.value = 0.75;
       master.connect(comp);
+      /* generated stone-space impulse: decaying stereo noise */
+      reverb = ctx.createConvolver();
+      var irLen = Math.floor(ctx.sampleRate * 2.8), ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
+      for (var ch = 0; ch < 2; ch++){ var dd = ir.getChannelData(ch);
+        for (var ii = 0; ii < irLen; ii++) dd[ii] = (Math.random()*2-1) * Math.pow(1-ii/irLen, 2.6) * 0.5; }
+      reverb.buffer = ir;
+      var revGain = ctx.createGain(); revGain.gain.value = 0.5;
+      reverb.connect(revGain); revGain.connect(master);
       noiseBuf.white = makeNoise("white");
       noiseBuf.pink  = makeNoise("pink");
       noiseBuf.brown = makeNoise("brown");
       debug.ctxState = function(){ return ctx.state; };
     }
     if (ctx.state === "suspended") ctx.resume();
-    if (wantedKey && (!current || current.key !== wantedKey)) startScene(wantedKey);
+    /* no ambient: unlocking never starts a scene by itself */
   }
   function noiseSrc(kind){
     var s = ctx.createBufferSource();
@@ -15244,7 +14564,7 @@ var Sound = (function(){
                       : L.every[0] + Math.random() * span) * 1000;
     var id = setTimeout(function(){
       if (bag.dead) return;
-      if (enabled && ctx && ctx.state === "running") oneShot(L.kind, out, L.g);
+      if (ctx && ctx.state === "running") oneShot(L.kind, out, L.g);
       scheduleEvent(L, out, bag, false);
     }, wait);
     bag.timers.push(id);
@@ -15443,6 +14763,62 @@ var Sound = (function(){
           tone(out,"sine",f*2,null,t+i*1.15,1.5,g*0.07,0.35);
         });
         break;
+
+      case "ndBell": { /* cathedral bell: hum .5 prime 1 tierce 1.2 quint 1.5 nominal 2 */
+        var bf3 = 98 * (0.99 + Math.random()*0.02);
+        [[0.5,0.55,9],[1,0.8,8],[1.19,0.42,5.5],[1.5,0.3,4.5],[2,0.65,4],[2.74,0.18,2.2],[3.76,0.08,1.4]].forEach(function(p){
+          tone(out,"sine",bf3*p[0],null,t,p[2],g*p[1]*0.42,0.012);
+        });
+        noiseHit(out,"pink","bandpass",900,1.2,t,0.18,g*0.10,0.005);
+        break; }
+      case "ndTrumpet": { /* natural trumpet: harmonic-series fanfare only */
+        var fund = 73.42, seq = [4,6,8,6,9,8];
+        seq.forEach(function(h,i){
+          var tt = t + i*0.42, dur = (i===seq.length-1 ? 1.6 : 0.4), f = fund*h;
+          var o = ctx.createOscillator(), og = ctx.createGain(), fl = ctx.createBiquadFilter();
+          o.type = "sawtooth"; o.frequency.value = f * (1 + (Math.random()-0.5)*0.004);
+          fl.type = "lowpass"; fl.Q.value = 0.7;
+          fl.frequency.setValueAtTime(700, tt);
+          fl.frequency.exponentialRampToValueAtTime(2600, tt+0.09);
+          fl.frequency.exponentialRampToValueAtTime(1500, tt+dur);
+          og.gain.setValueAtTime(0.0001, tt);
+          og.gain.exponentialRampToValueAtTime(g*0.30, tt+0.07);
+          og.gain.setValueAtTime(g*0.30, tt+dur*0.65);
+          og.gain.exponentialRampToValueAtTime(0.0001, tt+dur);
+          o.connect(fl); fl.connect(og); og.connect(out);
+          if (reverb){ var rs = ctx.createGain(); rs.gain.value = 0.55; og.connect(rs); rs.connect(reverb); }
+          o.start(tt); o.stop(tt+dur+0.1);
+          noiseHit(out,"pink","bandpass",2400,0.8,tt,dur*0.7,g*0.035,0.05); /* breath */
+        });
+        break; }
+      case "ndCrowd": { /* formant crowd murmur swell, no words */
+        for (var v=0; v<7; v++){
+          var vt = t + Math.random()*1.2, form = [520,730,900,1100,650,840,480][v];
+          noiseHit(out,"pink","bandpass",form,2.6,vt,3.6+Math.random()*1.6,g*(0.16+Math.random()*0.14),1.3,form*0.82);
+        }
+        for (i=0;i<5;i++) /* sparse individual shouts, formant sweep */
+          noiseHit(out,"pink","bandpass",950+Math.random()*500,3.2,t+0.6+Math.random()*2.6,0.34,g*0.10,0.06,700);
+        break; }
+      case "ndProcession": { /* mounted column passing left to right */
+        var dur2 = 7.5, pan = null, dest2 = out;
+        if (ctx.createStereoPanner){ pan = ctx.createStereoPanner();
+          pan.pan.setValueAtTime(-0.85, t); pan.pan.linearRampToValueAtTime(0.85, t+dur2);
+          pan.connect(out); dest2 = pan;
+          if (reverb){ var rs2 = ctx.createGain(); rs2.gain.value = 0.35; pan.connect(rs2); rs2.connect(reverb); } }
+        for (var horse=0; horse<6; horse++){
+          var base = horse*0.55 + Math.random()*0.2, gait = 0.52 + Math.random()*0.1;
+          for (i=0;i<11;i++){
+            var pt = t + base + i*gait + (Math.random()-0.5)*0.045;
+            var prox = 0.45 + 0.55*Math.sin(Math.PI*Math.min(1,(pt-t)/dur2));
+            tone(dest2,"sine",150+horse*9,88,pt,0.10,g*0.30*prox,0.005);
+            tone(dest2,"sine",196+horse*9,112,pt+0.16,0.10,g*0.24*prox,0.005);
+            noiseHit(dest2,"white","bandpass",1500,2.4,pt,0.045,g*0.10*prox,0.004);
+            if (Math.random()<0.30) /* harness jingle */
+              tone(dest2,"sine",2900+Math.random()*2200,null,pt+0.05,0.20,g*0.045*prox,0.004);
+          }
+        }
+        noiseHit(dest2,"brown","lowpass",210,0.7,t,dur2,g*0.30,3.2);
+        break; }
       case "murmurSwell": /* voices drifting nearer, then away */
         noiseHit(out, "pink", "bandpass", 620, 0.45, t, 5.5, g, 2.4, 480);
         break;
@@ -15451,35 +14827,27 @@ var Sound = (function(){
 
   /* ---------- scene crossfade ---------- */
   function startScene(key){
-    var layers = SOUNDSCAPES[key] || DEFAULT_SCENE;
     var eraLayers = ERA_SOUNDSCAPES[key] || null;
-    var out = ctx.createGain();
-    out.gain.value = 0;
-    out.connect(master);
-    var modernGain = ctx.createGain(), eraGain = ctx.createGain();
-    modernGain.gain.value = eraLayers ? Math.cos(eraMixState * Math.PI / 2) : 1;
-    eraGain.gain.value = eraLayers ? Math.sin(eraMixState * Math.PI / 2) : 0;
-    modernGain.connect(out); eraGain.connect(out);
-    var bag = { key: key, out: out, modernGain: modernGain, eraGain: eraGain,
-                hasEra: !!eraLayers, nodes: [], timers: [], dead: false };
-    layers.forEach(function(L){ buildLayer(L, modernGain, bag); });
-    if (eraLayers) eraLayers.forEach(function(L){ buildLayer(L, eraGain, bag); });
-    out.gain.setTargetAtTime(1, ctx.currentTime, 0.65); /* ~2s arrival */
+    if (!eraLayers) return;
+    var out = ctx.createGain(); out.gain.value = 0; out.connect(master);
+    var eraGain = ctx.createGain();
+    eraGain.gain.value = Math.sin(Math.max(eraMixState, 0.85) * Math.PI / 2);
+    eraGain.connect(out);
+    var bag = { key: key, out: out, eraGain: eraGain, hasEra: true, nodes: [], timers: [], dead: false };
+    eraLayers.forEach(function(L){ buildLayer(L, eraGain, bag); });
+    out.gain.setTargetAtTime(1, ctx.currentTime, 0.65);
     if (current) retire(current);
     current = bag;
-    debug.scenes++; debug.lastKey = key; debug.layers = layers.length;
-    debug.hasEra = bag.hasEra; debug.eraMix = eraMixState;
-    debug.modernGain = function(){ return current ? current.modernGain.gain.value : null; };
+    debug.scenes++; debug.lastKey = key; debug.layers = eraLayers.length;
+    debug.hasEra = true; debug.eraMix = eraMixState; debug.ambient = false;
+    debug.modernGain = function(){ return 0; };
     debug.eraGain = function(){ return current ? current.eraGain.gain.value : null; };
   }
   function setEraMix(m){
     eraMixState = Math.max(0, Math.min(1, m));
     debug.eraMix = eraMixState;
-    if (!ctx || !current || !current.hasEra) return;
-    var t = ctx.currentTime;
-    /* equal-power crossfade: midpoint gains ~0.707 each */
-    current.modernGain.gain.setTargetAtTime(Math.cos(eraMixState * Math.PI / 2), t, 0.12);
-    current.eraGain.gain.setTargetAtTime(Math.sin(eraMixState * Math.PI / 2), t, 0.12);
+    if (!enabled || !ctx || !current) return;
+    current.eraGain.gain.setTargetAtTime(Math.sin(Math.max(eraMixState,0.12) * Math.PI / 2), ctx.currentTime, 0.12);
   }
   function retire(bag){
     bag.dead = true;
@@ -15492,23 +14860,19 @@ var Sound = (function(){
   }
   function setScene(cityId, stopIdx){
     wantedKey = cityId ? cityId + ":" + stopIdx : null;
-    if (!ctx) return;               /* unlock() will start it */
-    if (!wantedKey){ if (current){ retire(current); current = null; } return; }
-    if (current && current.key === wantedKey) return;
-    startScene(wantedKey);
+    debug.lastKey = wantedKey; debug.ambient = false;
+    if (current && current.key !== wantedKey){ retire(current); current = null; }
+    if (enabled && ctx && wantedKey && ERA_SOUNDSCAPES[wantedKey] && (!current || current.key !== wantedKey)) startScene(wantedKey);
   }
   function setEnabled(on){
     enabled = on;
-    if (master) master.gain.setTargetAtTime(on ? 0.9 : 0, ctx.currentTime, 0.25);
-    var btn = document.getElementById("soundBtn");
-    if (btn){
-      btn.textContent = on ? "Sound on" : "Sound off";
-      btn.setAttribute("aria-pressed", on ? "true" : "false");
-      btn.style.opacity = on ? "1" : "0.55";
-    }
+    var btn = document.getElementById("eraSoundBtn");
+    if (btn){ btn.textContent = on ? "Era sound on" : "Hear era";
+      btn.setAttribute("aria-pressed", on ? "true" : "false"); }
+    if (on){ unlock(); if (wantedKey && ERA_SOUNDSCAPES[wantedKey] && (!current || current.key !== wantedKey)) startScene(wantedKey); }
+    else if (current){ retire(current); current = null; }
     if (window.updateTimeChip) window.updateTimeChip();
   }
-
   /* First tap anywhere unlocks audio (autoplay rules). */
   /* Fact-era scene matches the c.1450 miniature: Louis of Anjou's royal
      entry into Paris in 1385. Mounted procession with banners passing
@@ -15518,35 +14882,27 @@ var Sound = (function(){
   function stopFactEra(){
     if (!factBag) return;
     retire(factBag); factBag = null;
-    if (current) current.out.gain.setTargetAtTime(1, ctx.currentTime, 0.4);
+
     debug.factEra = false;
   }
   function playFactEra(){
     unlock();
     if (!ctx) return false;
     if (factBag){ stopFactEra(); return false; }
-    if (!enabled) setEnabled(true);
+    /* fact era is its own opt-in; ambient stays deleted */
     var out = ctx.createGain(); out.gain.value = 0; out.connect(master);
     var bag = { key: "fact-era", out: out, nodes: [], timers: [], dead: false };
-    [ bed("brown","lowpass",165,0.042,[0.05,0.011,"g"]),
-      bed("pink","bandpass",700,0.02,[0.09,0.007,"g"],0.5),
-      ev("processionHoof",[4,8],0.11), ev("harness",[3,7],0.07),
-      ev("trumpet",[14,28],0.09), ev("cheer",[8,16],0.07),
-      ev("murmurSwell",[6,13],0.05), ev("bell",[24,48],0.17)
+    [ ev("ndProcession",[10,17],0.16), ev("ndCrowd",[9,16],0.13),
+      ev("ndTrumpet",[24,42],0.13), ev("ndBell",[20,38],0.20)
     ].forEach(function(L){ buildLayer(L, out, bag); });
     out.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
-    if (current) current.out.gain.setTargetAtTime(0.25, ctx.currentTime, 0.4);
+
     factBag = bag; debug.factEra = true;
     return true;
   }
 
-  document.addEventListener("pointerdown", unlock);
-  document.addEventListener("keydown", unlock);
-  var btn = document.getElementById("soundBtn");
-  if (btn) btn.addEventListener("click", function(){
-    unlock();
-    setEnabled(!enabled);
-  });
+  var btn = document.getElementById("eraSoundBtn");
+  if (btn) btn.addEventListener("click", function(){ setEnabled(!enabled); });
 
   return { setScene: setScene, unlock: unlock, setEraMix: setEraMix,
            playFactEra: playFactEra, stopFactEra: stopFactEra,
