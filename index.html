@@ -176,7 +176,7 @@
     <div id="compass" title="View heading">N</div>
     <img id="timeImg" alt="">
     <div id="timeChip"></div>
-    <div id="timeWrap"><span id="timeThen"></span><input type="range" id="timeSlider" min="0" max="100" value="100" aria-label="Timeline, drag to travel in time"><span>Today</span><button id="eraSoundBtn" aria-pressed="false" style="background:rgba(216,169,78,.16);border:1px solid rgba(216,169,78,.55);color:#e9c87e;border-radius:999px;padding:8px 12px;font-size:12px;white-space:nowrap;min-height:44px">Hear era</button></div>
+    <div id="timeWrap"><span id="timeThen"></span><input type="range" id="timeSlider" min="0" max="100" value="100" aria-label="Timeline, drag to travel in time"><span>Today</span></div>
     <div class="hud-top">
       <div class="titles">
         <div class="city" id="hudCity"></div>
@@ -13875,14 +13875,13 @@ function enterCity(c, startIdx){
   document.getElementById("galleryFacts").style.display = gal ? "flex" : "none";
   canvas.style.display = gal ? "none" : "block";
   compassEl.style.display = gal ? "none" : "flex";
-  if (gal){ timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0; Sound.setEraMix(0); }
+  if (gal){ timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0; }
   else setupTimeline();
-  if (gal){ goToStop(stopIdx, true); Sound.setScene(c.id, stopIdx); return; }
+  if (gal){ goToStop(stopIdx, true); return; }
   if (!gl) { showLoading(true, "This device could not start the 3D view. Tap here to go back."); loadingEl.onclick = function(){ loadingEl.onclick = null; exitCity(); }; return; }
   if (!prog) initGL();
   resize();
   goToStop(stopIdx, true);
-  Sound.setScene(c.id, stopIdx); /* CW-SOUND */
   requestAnimationFrame(frame);
 }
 function exitCity(){
@@ -13895,7 +13894,6 @@ function exitCity(){
   document.getElementById("galleryFacts").style.display = "none";
   city = null;
   hideFact();
-  Sound.setScene(null); /* CW-SOUND */
 }
 document.getElementById("exitBtn").addEventListener("click", exitCity);
 
@@ -13922,7 +13920,7 @@ function updateHud(){
 }
 function buildPins(){
   if (city && city.gallery){
-    timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0; Sound.setEraMix(0);
+    timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0;
     pinsEl.innerHTML = "";
     var gf = document.getElementById("galleryFacts");
     gf.innerHTML = "";
@@ -14114,24 +14112,6 @@ function showFact(f, opener){
     strip.appendChild(card);
   });
   hint.textContent = eras.length > 1 ? "Drag the slider to fade then to now · swipe for " + eras.length + " pictures" : "";
-  var oldPast = document.getElementById("pastWrap");
-  if (oldPast) oldPast.remove();
-  Sound.stopFactEra();
-  if (f.past){
-    var wrap = document.createElement("div"); wrap.id = "pastWrap";
-    var btn = document.createElement("button"); btn.className = "past-btn";
-    var eraLabel = (f.past.label || "").replace(/^View to the past\s*·\s*/i, "");
-    function eraBtnText(on){
-      btn.textContent = on ? "■ Stop era sound"
-        : "▶ Hear this era" + (eraLabel ? " · " + eraLabel : "") + " · Imagined sound";
-      btn.setAttribute("aria-label", btn.textContent.replace(/^[▶■] /, ""));
-      btn.setAttribute("aria-pressed", on ? "true" : "false");
-    }
-    eraBtnText(false);
-    btn.addEventListener("click", function(){ eraBtnText(Sound.playFactEra()); });
-    wrap.appendChild(btn);
-    strip.parentNode.insertBefore(wrap, strip);
-  }
   factEl.style.display = "block";
   factEl.scrollTop = 0;
   strip.scrollLeft = 0;
@@ -14142,7 +14122,6 @@ function hideFact(restoreFocus){
   var wasOpen = factEl.style.display !== "none" && factEl.style.display !== "";
   factEl.style.display = "none";
   if ("speechSynthesis" in window) speechSynthesis.cancel();
-  Sound.stopFactEra();
   if (restoreFocus && wasOpen && factReturnFocus && document.contains(factReturnFocus) && factReturnFocus.focus){
     try { factReturnFocus.focus({ preventScroll: true }); } catch(e){ factReturnFocus.focus(); }
   }
@@ -14185,7 +14164,6 @@ function goToStop(idx, instant){
       fovFrom = fov;
     }
     updateHud();
-    Sound.setScene(city.id, idx); /* CW-SOUND */
     /* Preload neighbours so walking feels instant. */
     [idx - 1, idx + 1].forEach(function(i){
       if (i >= 0 && i < city.stops.length) loadImage(city.stops[i].img).catch(function(){});
@@ -14215,7 +14193,6 @@ function goToGalleryStop(idx){
     requestAnimationFrame(function(){ requestAnimationFrame(function(){ gi.style.opacity = "1"; }); });
     document.getElementById("galleryCredit").textContent = stop.credit || "";
     updateHud();
-    Sound.setScene(city.id, idx);
     [idx - 1, idx + 1].forEach(function(i){
       if (i >= 0 && i < city.stops.length && !galleryCache[city.stops[i].img]){
         var p = new Image(); p.src = city.stops[i].img; galleryCache[city.stops[i].img] = p;
@@ -14268,7 +14245,7 @@ document.getElementById("creditsBtn").addEventListener("click", function(){
     body.appendChild(p);
   });
   var note = document.createElement("p");
-  note.textContent = "Era pictures on the fact cards are open-licensed images from Wikimedia Commons, credited under each picture with a link to its source page. Notre-Dame Hear This Era audio is an imagined soundscape generated with ElevenLabs.";
+  note.textContent = "Era pictures on the fact cards are open-licensed images from Wikimedia Commons, credited under each picture with a link to its source page.";
   body.appendChild(note);
   creditsEl.style.display = "block";
 });
@@ -14393,558 +14370,6 @@ function placePins(aspect){
   }
 }
 
-/* ============================================================
-   AMBIENT SOUND — the sound of standing where the camera stands.
-   George's spec (Dec 16, 2026): simulate the ambient sound
-   environment of the POV, per stop. Not a music track.
-   Everything is synthesized live with WebAudio: filtered noise
-   beds (river, fountain, wind, city hum, leaves, murmur) plus
-   scheduled one-shots (bells, birds, gulls, a Métro train,
-   passing cars, water laps). No audio files, no requests.
-
-   MERGE HOOKS (all one-liners, marked CW-SOUND in the file):
-     1. Toggle button in .hud-top, before #creditsBtn.
-     2. enterCity():  Sound.setScene(c.id, 0);
-     3. goToStop():   Sound.setScene(city.id, idx);  (after updateHud)
-     4. exitCity():   Sound.setScene(null);
-   This block is self-contained; it only needs the #soundBtn
-   element to exist. New cities/wonders add rows to SOUNDSCAPES
-   keyed "cityId:stopIndex". Unknown stops get a gentle default.
-   ============================================================ */
-var Sound = (function(){
-  "use strict";
-  var ctx = null, master = null, noiseBuf = {}, current = null;
-  var enabled = false;          /* era audio opt-in only, no ambient */
-  var reverb = null;
-  var wantedKey = null;         /* scene asked for before unlock */
-  var debug = { scenes: 0, lastKey: null, layers: 0 };
-  window.__cwSound = debug;     /* harmless test instrumentation */
-
-  /* ---------- per-stop soundscapes ----------
-     Layer kinds:
-       bed:  continuous filtered noise. k=noise color, f=filter type,
-             hz=cutoff, q=resonance, g=gain, lfo=[rateHz, depth, "g"|"hz"]
-       hum:  low sine (city electrical hum), hz, g
-       ev:   scheduled one-shots. kind, every=[minSec,maxSec], g
-     Gains are deliberately gentle: this is background air. */
-  function bed(k, f, hz, g, lfo, q){ return { t:"bed", k:k, f:f, hz:hz, g:g, lfo:lfo || null, q:q || 0.7 }; }
-  function hum(hz, g){ return { t:"hum", hz:hz, g:g }; }
-  function ev(kind, every, g){ return { t:"ev", kind:kind, every:every, g:g }; }
-
-  /* ---------- era soundscapes: imagined reconstructions ----------
-     No recordings exist for these years. Each scene is a plausible
-     reconstruction from what the place held then, synthesized live.
-     Modern layers (engines, electrical hum, motorboats) are absent
-     by design; the slider equal-power crossfades modern gain
-     cos(eraMix*pi/2) against era gain sin(eraMix*pi/2). Labeled on screen: "Imagined sound of the era". */
-  var ERA_SOUNDSCAPES = {
-    "paris:0": [ /* Notre-Dame Parvis postcard 1900-1930: open paved
-                    square, strolling pedestrians, horse carriages crossing
-                    before the facade, pigeons, cathedral bells. */
-      bed("brown","lowpass",160,0.034,[0.05,0.009,"g"]),
-      bed("pink","bandpass",640,0.012,[0.09,0.005,"g"],0.5),
-      ev("bell",[30,60],0.16), ev("hoof",[8,18],0.07),
-      ev("gravel",[6,14],0.035), ev("murmurSwell",[12,24],0.03),
-      ev("flutter",[10,22],0.04), ev("coo",[9,20],0.035) ],
-    "venice:0": [ /* Bellini 1496: formal religious procession crossing
-                     the piazza, clergy and guild banners, onlookers lining
-                     the square. Slow chant, measured footsteps, campanile
-                     bells, subdued crowd. No pigeon or gull emphasis. */
-      bed("pink","bandpass",540,0.014,[0.07,0.005,"g"],0.45),
-      bed("brown","lowpass",150,0.011),
-      ev("chant",[16,30],0.05), ev("bell",[40,75],0.12),
-      ev("gravel",[5,11],0.04), ev("murmurSwell",[10,20],0.04) ],
-    "venice:1": [ /* Piazzetta 1850s photograph is a night waterfront:
-                     moored boats, lion column, Doge palace in darkness.
-                     Quiet lagoon water, hulls knocking softly, one distant
-                     oar, sparse night bell. No daytime gull chorus. */
-      bed("pink","lowpass",420,0.052,[0.09,0.015,"g"]),
-      bed("brown","lowpass",150,0.016),
-      ev("lap",[3,7],0.045), ev("knock",[8,20],0.04),
-      ev("oar",[18,36],0.04), ev("bell",[65,120],0.07) ],
-    "rome:0": [ /* Colosseum 1865 photograph: empty grass and dirt road
-                   before a silent ruin, few if any figures. Wind, birds,
-                   distant sheep bells, rare carriage far off. */
-      bed("pink","bandpass",520,0.022,[0.06,200,"hz"],0.9),
-      bed("white","highpass",6000,0.007,[0.08,0.003,"g"]),
-      ev("bird",[3,9],0.065), ev("sheepBell",[6,15],0.035),
-      ev("hoof",[22,45],0.045), ev("gravel",[10,22],0.03) ],
-    "rome:3": [ /* Piranesi Pantheon c.1760: vast interior, small figures
-                   dwarfed under the oculus light. Stone hush, slow
-                   footsteps, hushed voices, rare drip. */
-      bed("pink","lowpass",300,0.018,[0.05,0.006,"g"]),
-      bed("pink","bandpass",520,0.013,[0.07,0.006,"g"],0.4),
-      ev("drip",[9,22],0.055), ev("murmurSwell",[14,28],0.026),
-      ev("bell",[65,120],0.055), ev("gravel",[12,26],0.022) ],
-    "dusseldorf:0": [ /* Königsallee Stadtgraben 1897: still canal,
-                         tree-lined promenade with strollers, carriages on
-                         the avenue beyond. Leaves, footsteps, birds. */
-      bed("pink","lowpass",500,0.034,[0.08,0.011,"g"]),
-      bed("white","highpass",5600,0.008,[0.1,0.003,"g"]),
-      ev("lap",[4,10],0.03), ev("hoof",[9,20],0.06),
-      ev("bird",[4,11],0.055), ev("gravel",[7,16],0.03), ev("bell",[55,105],0.07) ]
-  };
-  var eraMixState = 0;
-
-  /* ---------- graph ---------- */
-  function makeNoise(kind){
-    var len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    var d = buf.getChannelData(0), i, last = 0, b0=0,b1=0,b2=0;
-    for (i = 0; i < len; i++){
-      var w = Math.random() * 2 - 1;
-      if (kind === "white"){ d[i] = w * 0.55; }
-      else if (kind === "brown"){ last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2; }
-      else { /* pink, Paul Kellet approximation */
-        b0 = 0.99765 * b0 + w * 0.0990460;
-        b1 = 0.96300 * b1 + w * 0.2965164;
-        b2 = 0.57000 * b2 + w * 1.0526913;
-        d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.22;
-      }
-    }
-    return buf;
-  }
-  function unlock(){
-    if (!ctx){
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      ctx = new AC();
-      var comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -24; comp.ratio.value = 6;
-      comp.connect(ctx.destination);
-      master = ctx.createGain();
-      master.gain.value = 0.75;
-      master.connect(comp);
-      /* generated stone-space impulse: decaying stereo noise */
-      reverb = ctx.createConvolver();
-      var irLen = Math.floor(ctx.sampleRate * 2.8), ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
-      for (var ch = 0; ch < 2; ch++){ var dd = ir.getChannelData(ch);
-        for (var ii = 0; ii < irLen; ii++) dd[ii] = (Math.random()*2-1) * Math.pow(1-ii/irLen, 2.6) * 0.5; }
-      reverb.buffer = ir;
-      var revGain = ctx.createGain(); revGain.gain.value = 0.5;
-      reverb.connect(revGain); revGain.connect(master);
-      noiseBuf.white = makeNoise("white");
-      noiseBuf.pink  = makeNoise("pink");
-      noiseBuf.brown = makeNoise("brown");
-      debug.ctxState = function(){ return ctx.state; };
-    }
-    if (ctx.state === "suspended") ctx.resume();
-    /* no ambient: unlocking never starts a scene by itself */
-  }
-  function noiseSrc(kind){
-    var s = ctx.createBufferSource();
-    s.buffer = noiseBuf[kind]; s.loop = true;
-    s.playbackRate.value = 0.92 + Math.random() * 0.16;
-    return s;
-  }
-  function buildLayer(L, out, bag){
-    if (L.t === "bed"){
-      var src = noiseSrc(L.k), flt = ctx.createBiquadFilter(), g = ctx.createGain();
-      flt.type = L.f; flt.frequency.value = L.hz; flt.Q.value = L.q;
-      g.gain.value = L.g;
-      src.connect(flt); flt.connect(g); g.connect(out); src.start();
-      bag.nodes.push(src);
-      if (L.lfo){
-        var osc = ctx.createOscillator(), og = ctx.createGain();
-        osc.frequency.value = L.lfo[0]; og.gain.value = L.lfo[1];
-        osc.connect(og);
-        og.connect(L.lfo[2] === "hz" ? flt.frequency : g.gain);
-        osc.start(); bag.nodes.push(osc);
-      }
-    } else if (L.t === "hum"){
-      var o = ctx.createOscillator(), og2 = ctx.createGain();
-      o.type = "sine"; o.frequency.value = L.hz; og2.gain.value = L.g;
-      o.connect(og2); og2.connect(out); o.start(); bag.nodes.push(o);
-    } else if (L.t === "ev"){
-      scheduleEvent(L, out, bag, true);
-    }
-  }
-  function scheduleEvent(L, out, bag, first){
-    var span = L.every[1] - L.every[0];
-    var wait = (first ? 1.5 + Math.random() * L.every[0] * 0.7
-                      : L.every[0] + Math.random() * span) * 1000;
-    var id = setTimeout(function(){
-      if (bag.dead) return;
-      if (ctx && ctx.state === "running") oneShot(L.kind, out, L.g);
-      scheduleEvent(L, out, bag, false);
-    }, wait);
-    bag.timers.push(id);
-  }
-
-  /* ---------- one-shots: all soft-edged, nothing startling ---------- */
-  function env(g, t0, peak, attack, decay){
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t0 + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + attack + decay);
-  }
-  function tone(out, type, f0, f1, t0, dur, peak, attack){
-    var o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f0, t0);
-    if (f1) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
-    env(g, t0, peak, attack || 0.02, dur);
-    o.connect(g); g.connect(out);
-    o.start(t0); o.stop(t0 + dur + 0.1);
-  }
-  function noiseHit(out, kind, fType, hz, q, t0, dur, peak, attack, hzEnd){
-    var s = noiseSrc(kind); s.loop = false;
-    var flt = ctx.createBiquadFilter(), g = ctx.createGain();
-    flt.type = fType; flt.Q.value = q;
-    flt.frequency.setValueAtTime(hz, t0);
-    if (hzEnd) flt.frequency.exponentialRampToValueAtTime(hzEnd, t0 + dur);
-    env(g, t0, peak, attack, dur);
-    s.connect(flt); flt.connect(g); g.connect(out);
-    s.start(t0, Math.random() * 2); s.stop(t0 + dur + 0.1);
-  }
-  function oneShot(kind, out, g){
-    var t = ctx.currentTime + 0.05, i, n;
-    switch (kind){
-      case "bell": { /* distant church bell, inharmonic partials */
-        var f = [174.6, 196, 220][Math.floor(Math.random() * 3)];
-        [[1,1],[2.02,0.55],[2.74,0.32],[3.76,0.16],[5.4,0.07]].forEach(function(p){
-          tone(out, "sine", f * p[0], null, t, 4.5 + Math.random() * 1.5, g * p[1] * 0.5, 0.015);
-        });
-        break; }
-      case "bird": { /* dawn chirps: short frequency sweeps */
-        n = 2 + Math.floor(Math.random() * 3);
-        var base = 2600 + Math.random() * 1400;
-        for (i = 0; i < n; i++){
-          var st = t + i * (0.16 + Math.random() * 0.1);
-          tone(out, "sine", base * (0.9 + Math.random() * 0.25), base * (1.15 + Math.random() * 0.3), st, 0.09, g * 0.5, 0.015);
-        }
-        break; }
-      case "gull": { /* descending cry with a wobble */
-        var o = ctx.createOscillator(), og = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
-        o.type = "sawtooth";
-        o.frequency.setValueAtTime(1350, t);
-        o.frequency.exponentialRampToValueAtTime(880, t + 0.55);
-        lfo.frequency.value = 26; lg.gain.value = 60;
-        lfo.connect(lg); lg.connect(o.frequency);
-        var flt = ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = 1200; flt.Q.value = 2.2;
-        env(og, t, g * 0.35, 0.08, 0.6);
-        o.connect(flt); flt.connect(og); og.connect(out);
-        o.start(t); o.stop(t + 0.8); lfo.start(t); lfo.stop(t + 0.8);
-        break; }
-      case "train": { /* Métro rumbling over the bridge */
-        noiseHit(out, "brown", "lowpass", 130, 0.6, t, 7.5, g, 2.6);
-        noiseHit(out, "pink", "bandpass", 320, 1.4, t + 0.4, 6.5, g * 0.35, 2.4, 210);
-        for (i = 0; i < 7; i++) /* rail joints, soft */
-          noiseHit(out, "white", "bandpass", 900, 3, t + 1.6 + i * 0.72, 0.07, g * 0.10, 0.01);
-        break; }
-      case "car": case "carFar": { /* a pass, panned across */
-        var far = kind === "carFar", dur = far ? 5.5 : 4.2;
-        var s = noiseSrc("pink"); s.loop = false;
-        var flt2 = ctx.createBiquadFilter(), cg = ctx.createGain();
-        flt2.type = "bandpass"; flt2.Q.value = 0.8;
-        flt2.frequency.setValueAtTime(far ? 320 : 480, t);
-        flt2.frequency.exponentialRampToValueAtTime(far ? 520 : 950, t + dur / 2);
-        flt2.frequency.exponentialRampToValueAtTime(far ? 280 : 420, t + dur);
-        env(cg, t, g, dur / 2, dur / 2);
-        var dest = out;
-        if (ctx.createStereoPanner){
-          var pan = ctx.createStereoPanner();
-          var dir = Math.random() < 0.5 ? 1 : -1;
-          pan.pan.setValueAtTime(-0.75 * dir, t);
-          pan.pan.linearRampToValueAtTime(0.75 * dir, t + dur);
-          pan.connect(out); dest = pan;
-        }
-        s.connect(flt2); flt2.connect(cg); cg.connect(dest);
-        s.start(t, Math.random() * 2); s.stop(t + dur + 0.1);
-        break; }
-      case "lap": /* water against stone */
-        noiseHit(out, "pink", "lowpass", 620, 0.7, t, 0.9, g, 0.25, 340);
-        break;
-      case "knock": /* gondola wood against a mooring post */
-        tone(out, "sine", 140, 82, t, 0.35, g * 0.8, 0.008);
-        noiseHit(out, "pink", "lowpass", 700, 0.7, t, 0.25, g * 0.4, 0.02);
-        break;
-      case "boat": { /* distant motorboat putter */
-        var bo = ctx.createOscillator(), bg = ctx.createGain(), am = ctx.createOscillator(), amg = ctx.createGain();
-        bo.type = "triangle"; bo.frequency.value = 58;
-        am.frequency.value = 9; amg.gain.value = g * 0.5;
-        bg.gain.value = g * 0.5;
-        am.connect(amg); amg.connect(bg.gain);
-        var bf = ctx.createBiquadFilter(); bf.type = "lowpass"; bf.frequency.value = 240;
-        bo.connect(bf); bf.connect(bg); bg.connect(out);
-        bg.gain.setValueAtTime(0.0001, t);
-        bg.gain.linearRampToValueAtTime(g * 0.5, t + 3);
-        bg.gain.linearRampToValueAtTime(0.0001, t + 9);
-        bo.start(t); bo.stop(t + 9.2); am.start(t); am.stop(t + 9.2);
-        break; }
-      case "flutter": /* pigeon wings */
-        for (i = 0; i < 6; i++)
-          noiseHit(out, "white", "bandpass", 1400, 1.2, t + i * 0.11, 0.08, g * (0.5 + Math.random() * 0.5), 0.02);
-        break;
-      case "coo": /* pigeon coo */
-        tone(out, "sine", 520, 430, t, 0.32, g * 0.6, 0.06);
-        tone(out, "sine", 500, 410, t + 0.42, 0.4, g * 0.5, 0.06);
-        break;
-      case "cricket": { /* dusk phrase */
-        var co = ctx.createOscillator(), cg2 = ctx.createGain(), am2 = ctx.createOscillator(), amg2 = ctx.createGain();
-        co.type = "sine"; co.frequency.value = 4300 + Math.random() * 400;
-        am2.frequency.value = 22; amg2.gain.value = g * 0.5;
-        cg2.gain.value = g * 0.5;
-        am2.connect(amg2); amg2.connect(cg2.gain);
-        co.connect(cg2); cg2.connect(out);
-        cg2.gain.setValueAtTime(0.0001, t);
-        cg2.gain.linearRampToValueAtTime(g * 0.5, t + 0.4);
-        cg2.gain.linearRampToValueAtTime(0.0001, t + 2.6);
-        co.start(t); co.stop(t + 2.8); am2.start(t); am2.stop(t + 2.8);
-        break; }
-      case "gravel": /* footsteps crunching past */
-        n = 4 + Math.floor(Math.random() * 4);
-        for (i = 0; i < n; i++)
-          noiseHit(out, "white", "highpass", 2600, 0.7, t + i * (0.42 + Math.random() * 0.12), 0.09, g * (0.35 + Math.random() * 0.4), 0.012);
-        break;
-      case "drip": /* oculus drip in stone hush */
-        tone(out, "sine", 980, 520, t, 0.28, g * 0.7, 0.006);
-        tone(out, "sine", 980, 520, t + 0.38, 0.28, g * 0.22, 0.006);
-        break;
-      case "hoof": { /* horse clip-clop on stone, passing */
-        n = 6 + Math.floor(Math.random() * 5);
-        for (i = 0; i < n; i++){
-          var ht = t + i * 0.34;
-          tone(out, "sine", 190, 110, ht, 0.09, g * (0.55 + Math.random() * 0.3), 0.006);
-          tone(out, "sine", 230, 130, ht + 0.13, 0.09, g * (0.45 + Math.random() * 0.3), 0.006);
-          noiseHit(out, "white", "bandpass", 1800, 2.2, ht, 0.05, g * 0.22, 0.005);
-        }
-        noiseHit(out, "brown", "lowpass", 240, 0.7, t, n * 0.34, g * 0.35, n * 0.17);
-        break; }
-      case "oar": /* oar dip, pull, and dripping lift */
-        noiseHit(out, "pink", "lowpass", 700, 0.8, t, 0.7, g, 0.18, 380);
-        tone(out, "sine", 120, 76, t + 0.1, 0.4, g * 0.4, 0.02);
-        noiseHit(out, "white", "highpass", 3200, 0.8, t + 0.75, 0.35, g * 0.3, 0.08);
-        break;
-      case "sheepBell": /* small grazing bell, bright and irregular */
-        n = 2 + Math.floor(Math.random() * 3);
-        for (i = 0; i < n; i++){
-          var bf2 = 1560 + Math.random() * 500, bt = t + i * (0.28 + Math.random() * 0.3);
-          tone(out, "sine", bf2, null, bt, 0.5, g * 0.4, 0.005);
-          tone(out, "sine", bf2 * 2.76, null, bt, 0.3, g * 0.14, 0.005);
-        }
-        break;
-      case "trumpet": { /* herald trumpet fanfare, brass-ish harmonics */
-        var notes=[392,523.25,659.25,523.25,783.99];
-        notes.forEach(function(f,i){
-          var tt=t+i*0.34, dur=(i===notes.length-1?1.1:0.32);
-          [1,2,3,4].forEach(function(h){
-            tone(out,"sawtooth",f*h,null,tt,dur,g*0.16/h,0.035);
-          });
-          noiseHit(out,"pink","bandpass",1800,1.1,tt,dur,g*0.05,0.03);
-        });
-        break; }
-      case "cheer": /* crowd cheer swell, abstract voices, no words */
-        noiseHit(out,"pink","bandpass",900,0.4,t,4.2,g,1.1,650);
-        noiseHit(out,"pink","bandpass",1450,0.6,t+0.5,3.2,g*0.55,0.9,1050);
-        for(i=0;i<10;i++)
-          noiseHit(out,"white","bandpass",1700+Math.random()*900,2.4,t+0.4+Math.random()*2.2,0.16,g*0.12,0.03);
-        break;
-      case "harness": /* harness and armour jingle as horses pass */
-        for(i=0;i<14;i++){
-          var hf=2600+Math.random()*2400, ht2=t+Math.random()*2.6;
-          tone(out,"sine",hf,null,ht2,0.22,g*(0.10+Math.random()*0.14),0.004);
-          tone(out,"sine",hf*1.51,null,ht2,0.14,g*0.05,0.004);
-        }
-        break;
-      case "processionHoof": { /* many mounted horses passing in column */
-        for(var horse=0;horse<4;horse++){
-          var off=horse*0.17+Math.random()*0.05;
-          for(i=0;i<9;i++){
-            var pt=t+off+i*0.36;
-            tone(out,"sine",175+horse*14,105,pt,0.09,g*(0.34+Math.random()*0.2),0.006);
-            tone(out,"sine",215+horse*14,125,pt+0.14,0.09,g*(0.28+Math.random()*0.18),0.006);
-            noiseHit(out,"white","bandpass",1650,2.0,pt,0.05,g*0.13,0.005);
-          }
-        }
-        noiseHit(out,"brown","lowpass",230,0.7,t,3.6,g*0.42,1.7);
-        break; }
-      case "chant": /* distant processional chant, wordless tones */
-        [220,261.63,293.66,261.63].forEach(function(f,i){
-          tone(out,"sine",f,null,t+i*1.15,1.5,g*0.32,0.35);
-          tone(out,"sine",f*2,null,t+i*1.15,1.5,g*0.07,0.35);
-        });
-        break;
-
-      case "ndBell": { /* cathedral bell: hum .5 prime 1 tierce 1.2 quint 1.5 nominal 2 */
-        var bf3 = 98 * (0.99 + Math.random()*0.02);
-        [[0.5,0.55,9],[1,0.8,8],[1.19,0.42,5.5],[1.5,0.3,4.5],[2,0.65,4],[2.74,0.18,2.2],[3.76,0.08,1.4]].forEach(function(p){
-          tone(out,"sine",bf3*p[0],null,t,p[2],g*p[1]*0.42,0.012);
-        });
-        noiseHit(out,"pink","bandpass",900,1.2,t,0.18,g*0.10,0.005);
-        break; }
-      case "ndTrumpet": { /* natural trumpet: harmonic-series fanfare only */
-        var fund = 73.42, seq = [4,6,8,6,9,8];
-        seq.forEach(function(h,i){
-          var tt = t + i*0.42, dur = (i===seq.length-1 ? 1.6 : 0.4), f = fund*h;
-          var o = ctx.createOscillator(), og = ctx.createGain(), fl = ctx.createBiquadFilter();
-          o.type = "sawtooth"; o.frequency.value = f * (1 + (Math.random()-0.5)*0.004);
-          fl.type = "lowpass"; fl.Q.value = 0.7;
-          fl.frequency.setValueAtTime(700, tt);
-          fl.frequency.exponentialRampToValueAtTime(2600, tt+0.09);
-          fl.frequency.exponentialRampToValueAtTime(1500, tt+dur);
-          og.gain.setValueAtTime(0.0001, tt);
-          og.gain.exponentialRampToValueAtTime(g*0.30, tt+0.07);
-          og.gain.setValueAtTime(g*0.30, tt+dur*0.65);
-          og.gain.exponentialRampToValueAtTime(0.0001, tt+dur);
-          o.connect(fl); fl.connect(og); og.connect(out);
-          if (reverb){ var rs = ctx.createGain(); rs.gain.value = 0.55; og.connect(rs); rs.connect(reverb); }
-          o.start(tt); o.stop(tt+dur+0.1);
-          noiseHit(out,"pink","bandpass",2400,0.8,tt,dur*0.7,g*0.035,0.05); /* breath */
-        });
-        break; }
-      case "ndCrowd": { /* formant crowd murmur swell, no words */
-        for (var v=0; v<7; v++){
-          var vt = t + Math.random()*1.2, form = [520,730,900,1100,650,840,480][v];
-          noiseHit(out,"pink","bandpass",form,2.6,vt,3.6+Math.random()*1.6,g*(0.16+Math.random()*0.14),1.3,form*0.82);
-        }
-        for (i=0;i<5;i++) /* sparse individual shouts, formant sweep */
-          noiseHit(out,"pink","bandpass",950+Math.random()*500,3.2,t+0.6+Math.random()*2.6,0.34,g*0.10,0.06,700);
-        break; }
-      case "ndProcession": { /* mounted column passing left to right */
-        var dur2 = 7.5, pan = null, dest2 = out;
-        if (ctx.createStereoPanner){ pan = ctx.createStereoPanner();
-          pan.pan.setValueAtTime(-0.85, t); pan.pan.linearRampToValueAtTime(0.85, t+dur2);
-          pan.connect(out); dest2 = pan;
-          if (reverb){ var rs2 = ctx.createGain(); rs2.gain.value = 0.35; pan.connect(rs2); rs2.connect(reverb); } }
-        for (var horse=0; horse<6; horse++){
-          var base = horse*0.55 + Math.random()*0.2, gait = 0.52 + Math.random()*0.1;
-          for (i=0;i<11;i++){
-            var pt = t + base + i*gait + (Math.random()-0.5)*0.045;
-            var prox = 0.45 + 0.55*Math.sin(Math.PI*Math.min(1,(pt-t)/dur2));
-            tone(dest2,"sine",150+horse*9,88,pt,0.10,g*0.30*prox,0.005);
-            tone(dest2,"sine",196+horse*9,112,pt+0.16,0.10,g*0.24*prox,0.005);
-            noiseHit(dest2,"white","bandpass",1500,2.4,pt,0.045,g*0.10*prox,0.004);
-            if (Math.random()<0.30) /* harness jingle */
-              tone(dest2,"sine",2900+Math.random()*2200,null,pt+0.05,0.20,g*0.045*prox,0.004);
-          }
-        }
-        noiseHit(dest2,"brown","lowpass",210,0.7,t,dur2,g*0.30,3.2);
-        break; }
-      case "murmurSwell": /* voices drifting nearer, then away */
-        noiseHit(out, "pink", "bandpass", 620, 0.45, t, 5.5, g, 2.4, 480);
-        break;
-    }
-  }
-
-  /* ---------- scene crossfade ---------- */
-  function startScene(key){
-    var eraLayers = ERA_SOUNDSCAPES[key] || null;
-    if (!eraLayers) return;
-    var out = ctx.createGain(); out.gain.value = 0; out.connect(master);
-    var eraGain = ctx.createGain();
-    eraGain.gain.value = Math.sin(Math.max(eraMixState, 0.85) * Math.PI / 2);
-    eraGain.connect(out);
-    var bag = { key: key, out: out, eraGain: eraGain, hasEra: true, nodes: [], timers: [], dead: false };
-    eraLayers.forEach(function(L){ buildLayer(L, eraGain, bag); });
-    out.gain.setTargetAtTime(1, ctx.currentTime, 0.65);
-    if (current) retire(current);
-    current = bag;
-    debug.scenes++; debug.lastKey = key; debug.layers = eraLayers.length;
-    debug.hasEra = true; debug.eraMix = eraMixState; debug.ambient = false;
-    debug.modernGain = function(){ return 0; };
-    debug.eraGain = function(){ return current ? current.eraGain.gain.value : null; };
-  }
-  function setEraMix(m){
-    eraMixState = Math.max(0, Math.min(1, m));
-    debug.eraMix = eraMixState;
-    if (!enabled || !ctx || !current) return;
-    current.eraGain.gain.setTargetAtTime(Math.sin(Math.max(eraMixState,0.12) * Math.PI / 2), ctx.currentTime, 0.12);
-  }
-  function retire(bag){
-    bag.dead = true;
-    bag.timers.forEach(clearTimeout);
-    bag.out.gain.setTargetAtTime(0, ctx.currentTime, 0.55);
-    setTimeout(function(){
-      bag.nodes.forEach(function(n){ try { n.stop(); } catch (e) {} });
-      try { bag.out.disconnect(); } catch (e) {}
-    }, 2600);
-  }
-  function setScene(cityId, stopIdx){
-    wantedKey = cityId ? cityId + ":" + stopIdx : null;
-    debug.lastKey = wantedKey; debug.ambient = false;
-    if (current && current.key !== wantedKey){ retire(current); current = null; }
-    if (enabled && ctx && wantedKey && ERA_SOUNDSCAPES[wantedKey] && (!current || current.key !== wantedKey)) startScene(wantedKey);
-  }
-  function setEnabled(on){
-    enabled = on;
-    var btn = document.getElementById("eraSoundBtn");
-    if (btn){ btn.textContent = on ? "Era sound on" : "Hear era";
-      btn.setAttribute("aria-pressed", on ? "true" : "false"); }
-    if (on){ unlock(); if (wantedKey && ERA_SOUNDSCAPES[wantedKey] && (!current || current.key !== wantedKey)) startScene(wantedKey); }
-    else if (current){ retire(current); current = null; }
-    if (window.updateTimeChip) window.updateTimeChip();
-  }
-  /* First tap anywhere unlocks audio (autoplay rules). */
-  /* Fact-era scene matches the c.1450 miniature: Louis of Anjou's royal
-     entry into Paris in 1385. Mounted procession with banners passing
-     before the city walls, herald trumpets, cheering crowd, harness and
-     armour jingle, church bells. Not a market scene. Imagined sound. */
-  var factBag = null;
-  var factEraBuffer = null, factEraLoading = null;
-  var FACT_ERA_URL = "https://jadestaticbuilds.github.io/Atlas-Explorer/notre-dame-1385-era.mp3";
-  function stopFactEra(){
-    if (!factBag) return;
-    var bag = factBag; factBag = null; bag.dead = true;
-    bag.timers.forEach(clearTimeout);
-    if (ctx && bag.out) bag.out.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
-    setTimeout(function(){
-      bag.nodes.forEach(function(n){ try { n.stop(); } catch (e) {} try { n.disconnect(); } catch(e){} });
-      try { bag.out.disconnect(); } catch (e) {}
-    }, 1200);
-    debug.factEra = false; debug.factEraPlaying = false;
-  }
-  function loadFactEraBuffer(){
-    if (factEraBuffer) return Promise.resolve(factEraBuffer);
-    if (!factEraLoading){
-      factEraLoading = fetch(FACT_ERA_URL).then(function(r){
-        if (!r.ok) throw new Error("era audio " + r.status);
-        return r.arrayBuffer();
-      }).then(function(ab){ return ctx.decodeAudioData(ab); })
-      .then(function(buf){ factEraBuffer = buf; debug.factEraDuration = buf.duration; return buf; });
-    }
-    return factEraLoading;
-  }
-  function playFactEra(){
-    unlock();
-    if (!ctx) return false;
-    if (factBag){ stopFactEra(); return false; }
-    var out = ctx.createGain(); out.gain.value = 0; out.connect(master);
-    var bag = { key: "fact-era", out: out, nodes: [], timers: [], dead: false };
-    factBag = bag; debug.factEra = true;
-    loadFactEraBuffer().then(function(buf){
-      if (bag.dead || factBag !== bag) return;
-      var fade = 2, dur = buf.duration, period = Math.max(1, dur - fade);
-      function schedule(startAt){
-        if (bag.dead) return;
-        var src = ctx.createBufferSource(); src.buffer = buf;
-        var g = ctx.createGain();
-        g.gain.setValueAtTime(0, startAt);
-        g.gain.linearRampToValueAtTime(1, startAt + fade);
-        g.gain.setValueAtTime(1, startAt + period);
-        g.gain.linearRampToValueAtTime(0, startAt + period + fade);
-        src.connect(g); g.connect(out);
-        src.start(startAt); src.stop(startAt + dur + 0.1);
-        bag.nodes.push(src);
-        var wait = Math.max(0, (startAt + period - ctx.currentTime) * 1000);
-        bag.timers.push(setTimeout(function(){ schedule(startAt + period); }, wait));
-      }
-      schedule(ctx.currentTime + 0.05);
-      out.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
-      debug.factEraPlaying = true;
-    }).catch(function(){
-      if (factBag === bag){ factBag = null; debug.factEra = false; }
-      try { out.disconnect(); } catch(e){}
-    });
-    return true;
-  }
-
-  var btn = document.getElementById("eraSoundBtn");
-  if (btn) btn.addEventListener("click", function(){ setEnabled(!enabled); });
-
-  return { setScene: setScene, unlock: unlock, setEraMix: setEraMix,
-           playFactEra: playFactEra, stopFactEra: stopFactEra,
-           isEnabled: function(){ return enabled; } };
-})();
-
 document.getElementById("gl").addEventListener("keydown", function(ev){
   var step = 0.12;
   if (ev.key === "ArrowLeft"){ yaw -= step; ev.preventDefault(); }
@@ -14963,12 +14388,12 @@ var timeThen = document.getElementById("timeThen");
 var timeChip = document.getElementById("timeChip");
 var eraMix = 0;
 function setupTimeline(){
-  if (city && city.gallery){ timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0; Sound.setEraMix(0); return; }
+  if (city && city.gallery){ timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0; return; }
   var stop = city && city.stops[stopIdx];
   var era = (stop && stop.timeView) ? stop.timeView : null;
   timeSlider.value = 100;
   eraMix = 0;
-  Sound.setEraMix(0);
+ 
   timeImg.style.opacity = 0;
   timeChip.style.opacity = 0;
   if (!era){ timeWrap.style.display = "none"; timeImg.removeAttribute("src"); return; }
@@ -14980,14 +14405,12 @@ function setupTimeline(){
   timeWrap.style.display = "flex";
 }
 window.updateTimeChip = function(){
-  timeChip.textContent = (timeChip.dataset.base || "") +
-    (eraMix > 0.15 && Sound.isEnabled() ? " \u00b7 Imagined sound of the era" : "");
+  timeChip.textContent = timeChip.dataset.base || "";
   timeChip.style.opacity = eraMix > 0.15 ? Math.min(1, eraMix * 1.6) : 0;
 };
 timeSlider.addEventListener("input", function(){
   var v = timeSlider.value / 100; /* 1 = today, 0 = then */
   eraMix = 1 - v;
-  Sound.setEraMix(eraMix);
   timeImg.style.opacity = eraMix * 0.96;
   window.updateTimeChip();
   timeThen.style.fontWeight = v < 0.5 ? "700" : "400";
