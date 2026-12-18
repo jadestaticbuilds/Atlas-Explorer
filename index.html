@@ -13962,16 +13962,18 @@ function showFact(f, opener){
   if (oldListen) oldListen.remove();
   if ("speechSynthesis" in window){
     var lb = document.createElement("button");
-    lb.id = "listenBtn"; lb.className = "past-btn"; lb.textContent = "▶ Listen to this place";
+    lb.id = "listenBtn"; lb.className = "past-btn"; lb.textContent = "▶ Hear this fact read aloud";
+    lb.setAttribute("aria-label", "Hear this fact read aloud");
     var speaking = false;
     lb.addEventListener("click", function(){
-      if (speaking){ speechSynthesis.cancel(); speaking = false; lb.textContent = "▶ Listen to this place"; return; }
+      if (speaking){ speechSynthesis.cancel(); speaking = false; lb.textContent = "▶ Hear this fact read aloud"; lb.setAttribute("aria-label", "Hear this fact read aloud"); return; }
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(f.title + ". " + f.text);
       u.rate = 0.96;
-      u.onend = u.onerror = function(){ speaking = false; lb.textContent = "▶ Listen to this place"; };
+      u.onend = u.onerror = function(){ speaking = false; lb.textContent = "▶ Hear this fact read aloud"; lb.setAttribute("aria-label", "Hear this fact read aloud"); };
       speaking = true;
-      lb.textContent = "■ Stop listening";
+      lb.textContent = "■ Stop reading aloud";
+      lb.setAttribute("aria-label", "Stop reading aloud");
       speechSynthesis.speak(u);
     });
     var stripEl = document.getElementById("factEras");
