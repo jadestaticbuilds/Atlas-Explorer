@@ -14268,7 +14268,7 @@ document.getElementById("creditsBtn").addEventListener("click", function(){
     body.appendChild(p);
   });
   var note = document.createElement("p");
-  note.textContent = "Era pictures on the fact cards are open-licensed images from Wikimedia Commons, credited under each picture with a link to its source page.";
+  note.textContent = "Era pictures on the fact cards are open-licensed images from Wikimedia Commons, credited under each picture with a link to its source page. Notre-Dame Hear This Era audio is an imagined soundscape generated with ElevenLabs.";
   body.appendChild(note);
   creditsEl.style.display = "block";
 });
@@ -14879,25 +14879,61 @@ var Sound = (function(){
      before the city walls, herald trumpets, cheering crowd, harness and
      armour jingle, church bells. Not a market scene. Imagined sound. */
   var factBag = null;
+  var factEraBuffer = null, factEraLoading = null;
+  var FACT_ERA_URL = "https://jadestaticbuilds.github.io/Atlas-Explorer/notre-dame-1385-era.mp3";
   function stopFactEra(){
     if (!factBag) return;
-    retire(factBag); factBag = null;
-
-    debug.factEra = false;
+    var bag = factBag; factBag = null; bag.dead = true;
+    bag.timers.forEach(clearTimeout);
+    if (ctx && bag.out) bag.out.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
+    setTimeout(function(){
+      bag.nodes.forEach(function(n){ try { n.stop(); } catch (e) {} try { n.disconnect(); } catch(e){} });
+      try { bag.out.disconnect(); } catch (e) {}
+    }, 1200);
+    debug.factEra = false; debug.factEraPlaying = false;
+  }
+  function loadFactEraBuffer(){
+    if (factEraBuffer) return Promise.resolve(factEraBuffer);
+    if (!factEraLoading){
+      factEraLoading = fetch(FACT_ERA_URL).then(function(r){
+        if (!r.ok) throw new Error("era audio " + r.status);
+        return r.arrayBuffer();
+      }).then(function(ab){ return ctx.decodeAudioData(ab); })
+      .then(function(buf){ factEraBuffer = buf; debug.factEraDuration = buf.duration; return buf; });
+    }
+    return factEraLoading;
   }
   function playFactEra(){
     unlock();
     if (!ctx) return false;
     if (factBag){ stopFactEra(); return false; }
-    /* fact era is its own opt-in; ambient stays deleted */
     var out = ctx.createGain(); out.gain.value = 0; out.connect(master);
     var bag = { key: "fact-era", out: out, nodes: [], timers: [], dead: false };
-    [ ev("ndProcession",[10,17],0.16), ev("ndCrowd",[9,16],0.13),
-      ev("ndTrumpet",[24,42],0.13), ev("ndBell",[20,38],0.20)
-    ].forEach(function(L){ buildLayer(L, out, bag); });
-    out.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
-
     factBag = bag; debug.factEra = true;
+    loadFactEraBuffer().then(function(buf){
+      if (bag.dead || factBag !== bag) return;
+      var fade = 2, dur = buf.duration, period = Math.max(1, dur - fade);
+      function schedule(startAt){
+        if (bag.dead) return;
+        var src = ctx.createBufferSource(); src.buffer = buf;
+        var g = ctx.createGain();
+        g.gain.setValueAtTime(0, startAt);
+        g.gain.linearRampToValueAtTime(1, startAt + fade);
+        g.gain.setValueAtTime(1, startAt + period);
+        g.gain.linearRampToValueAtTime(0, startAt + period + fade);
+        src.connect(g); g.connect(out);
+        src.start(startAt); src.stop(startAt + dur + 0.1);
+        bag.nodes.push(src);
+        var wait = Math.max(0, (startAt + period - ctx.currentTime) * 1000);
+        bag.timers.push(setTimeout(function(){ schedule(startAt + period); }, wait));
+      }
+      schedule(ctx.currentTime + 0.05);
+      out.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
+      debug.factEraPlaying = true;
+    }).catch(function(){
+      if (factBag === bag){ factBag = null; debug.factEra = false; }
+      try { out.disconnect(); } catch(e){}
+    });
     return true;
   }
 
