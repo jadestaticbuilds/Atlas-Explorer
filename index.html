@@ -98,7 +98,6 @@
   .deep h4{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#e9c87e;margin:14px 0 6px;font-weight:600}
   .deep p{font-size:14px;line-height:1.65;color:#d7e1ec;margin:0 0 8px}
   .deep .person b{color:#eef3f9}
-  .past-video{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;display:block;background:#0a0e14;margin-bottom:8px}
   #addPlaceBtn{display:block;margin:14px auto 4px;padding:13px 18px;min-height:44px;border-radius:999px;border:1px solid rgba(216,169,78,.6);background:rgba(216,169,78,.14);color:#e9c87e;font-size:13px;letter-spacing:.06em;cursor:pointer}
   #addForm{position:absolute;inset:0;display:none;overflow-y:auto;background:rgba(7,10,16,.97);z-index:14;padding:calc(20px + env(safe-area-inset-top)) 20px 40px}
   #addForm h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:24px;margin-bottom:6px}
@@ -13954,6 +13953,44 @@ function buildPins(){
   });
 }
 var factReturnFocus = null;
+/* Narration voice: best available female voice by name scoring. */
+function pickNarrationVoice(voices){
+  var prefs = [["google us english female",100],["microsoft aria",95],
+    ["microsoft jenny",92],["samantha",90],["google uk english female",85],
+    ["microsoft zira",80],["karen",75],["moira",72],["fiona",70],
+    ["female",60],["zira",55],["aria",50],["jenny",48]];
+  var best = null, bestScore = -1;
+  (voices || []).forEach(function(v){
+    var n = (v.name || "").toLowerCase(), score = 0;
+    prefs.forEach(function(pr){ if (n.indexOf(pr[0]) >= 0) score = Math.max(score, pr[1]); });
+    if (/^en[-_]us/i.test(v.lang || "")) score += 8;
+    else if (/^en/i.test(v.lang || "")) score += 4;
+    if (v.default) score += 1;
+    if (score > bestScore){ bestScore = score; best = v; }
+  });
+  return bestScore > 0 ? best : ((voices || [])[0] || null);
+}
+window.__cwPickVoice = pickNarrationVoice;
+var PRONOUNCE = [
+  ["Notre-Dame","Notra Dahm"],["Piazzetta","Pee-at-SET-ta"],
+  ["Königsallee","Kernigs-al-AY"],["Chichen Itza","chee-CHEN eet-SAH"],
+  ["Machu Picchu","MAH-choo PEE-choo"],["Petra","PET-ra"],
+  ["Taj Mahal","Tahzh Mah-HAHL"],["Colosseum","Col-o-SEE-um"],
+  ["Pantheon","PAN-thee-on"],["Circus Maximus","SER-kus MAX-i-mus"],
+  ["Teatro Massimo","teh-AH-tro MAH-see-mo"],["Palermo","pah-LAIR-mo"],
+  ["Venezia","veh-NET-see-ah"],["San Marco","Sahn MAR-ko"],
+  ["Düsseldorf","DOO-sel-dorf"],["Blaubeuren","BLOW-boy-ren"],
+  ["Graaff-Reinet","GRAHF ray-NET"],["Camdeboo","KAM-de-boo"],
+  ["Bellapais","BEL-a-pie"],["Kyoto","kee-OH-toh"],
+  ["Cinque Terre","CHEEN-kweh TEH-reh"],["Georgetown","JORJ-town"],
+  ["Niagara","ny-AG-ra"],["Athens","ATH-enz"],["Seine","Sen"],
+  ["Île","Eel"],["Eugène","oo-ZHEN"],["Viollet-le-Duc","vee-oh-LAY luh DOOK"]
+];
+function pronounceText(t){
+  PRONOUNCE.forEach(function(pr){ t = t.split(pr[0]).join(pr[1]); });
+  return t;
+}
+window.__cwPronounce = pronounceText;
 function showFact(f, opener){
   factReturnFocus = opener || document.activeElement;
   if ("speechSynthesis" in window) speechSynthesis.cancel();
@@ -13968,13 +14005,24 @@ function showFact(f, opener){
     lb.addEventListener("click", function(){
       if (speaking){ speechSynthesis.cancel(); speaking = false; lb.textContent = "▶ Hear this fact read aloud"; lb.setAttribute("aria-label", "Hear this fact read aloud"); return; }
       speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(f.title + ". " + f.text);
-      u.rate = 0.96;
-      u.onend = u.onerror = function(){ speaking = false; lb.textContent = "▶ Hear this fact read aloud"; lb.setAttribute("aria-label", "Hear this fact read aloud"); };
+      var voice = pickNarrationVoice(speechSynthesis.getVoices());
+      var chunks = pronounceText(f.title + ". " + f.text)
+        .match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [f.text];
+      var left = chunks.length;
       speaking = true;
       lb.textContent = "■ Stop reading aloud";
       lb.setAttribute("aria-label", "Stop reading aloud");
-      speechSynthesis.speak(u);
+      chunks.forEach(function(c){
+        var u = new SpeechSynthesisUtterance(c.trim());
+        if (voice) u.voice = voice;
+        u.rate = 0.95; u.pitch = 1.0;
+        u.onend = u.onerror = function(){
+          if (--left <= 0 && speaking){ speaking = false;
+            lb.textContent = "▶ Hear this fact read aloud";
+            lb.setAttribute("aria-label", "Hear this fact read aloud"); }
+        };
+        speechSynthesis.speak(u);
+      });
     });
     var stripEl = document.getElementById("factEras");
     stripEl.parentNode.insertBefore(lb, stripEl);
@@ -14069,22 +14117,19 @@ function showFact(f, opener){
   hint.textContent = eras.length > 1 ? "Drag the slider to fade then to now · swipe for " + eras.length + " pictures" : "";
   var oldPast = document.getElementById("pastWrap");
   if (oldPast) oldPast.remove();
+  Sound.stopFactEra();
   if (f.past){
     var wrap = document.createElement("div"); wrap.id = "pastWrap";
     var btn = document.createElement("button"); btn.className = "past-btn";
-    btn.textContent = "▶ " + f.past.label;
-    function showPastBtn(){ wrap.innerHTML = ""; wrap.appendChild(btn); }
-    btn.addEventListener("click", function(){
-      var v = document.createElement("video");
-      v.className = "past-video"; v.src = f.past.src;
-      v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
-      v.setAttribute("playsinline", "");
-      wrap.innerHTML = ""; wrap.appendChild(v);
-      var stop = document.createElement("button"); stop.className = "past-btn";
-      stop.textContent = "Back to today";
-      stop.addEventListener("click", function(){ v.pause(); v.removeAttribute("src"); showPastBtn(); });
-      wrap.appendChild(stop);
-    });
+    var eraLabel = (f.past.label || "").replace(/^View to the past\s*·\s*/i, "");
+    function eraBtnText(on){
+      btn.textContent = on ? "■ Stop era sound"
+        : "▶ Hear this era" + (eraLabel ? " · " + eraLabel : "") + " · Imagined sound";
+      btn.setAttribute("aria-label", btn.textContent.replace(/^[▶■] /, ""));
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    eraBtnText(false);
+    btn.addEventListener("click", function(){ eraBtnText(Sound.playFactEra()); });
     wrap.appendChild(btn);
     strip.parentNode.insertBefore(wrap, strip);
   }
@@ -14098,8 +14143,7 @@ function hideFact(restoreFocus){
   var wasOpen = factEl.style.display !== "none" && factEl.style.display !== "";
   factEl.style.display = "none";
   if ("speechSynthesis" in window) speechSynthesis.cancel();
-  var pv = factEl.querySelector("video");
-  if (pv) pv.pause();
+  Sound.stopFactEra();
   if (restoreFocus && wasOpen && factReturnFocus && document.contains(factReturnFocus) && factReturnFocus.focus){
     try { factReturnFocus.focus({ preventScroll: true }); } catch(e){ factReturnFocus.focus(); }
   }
@@ -15079,8 +15123,8 @@ var Sound = (function(){
      No recordings exist for these years. Each scene is a plausible
      reconstruction from what the place held then, synthesized live.
      Modern layers (engines, electrical hum, motorboats) are absent
-     by design; the slider crossfades modern gain 1-eraMix against
-     era gain eraMix. Labeled on screen: "Imagined sound of the era". */
+     by design; the slider equal-power crossfades modern gain
+     cos(eraMix*pi/2) against era gain sin(eraMix*pi/2). Labeled on screen: "Imagined sound of the era". */
   var ERA_SOUNDSCAPES = {
     "paris:0": [ /* Notre-Dame Parvis 1900-1930: horse-drawn traffic still
                     common on the parvis, cathedral bells, crowd, Seine.
@@ -15368,8 +15412,8 @@ var Sound = (function(){
     out.gain.value = 0;
     out.connect(master);
     var modernGain = ctx.createGain(), eraGain = ctx.createGain();
-    modernGain.gain.value = eraLayers ? 1 - eraMixState : 1;
-    eraGain.gain.value = eraLayers ? eraMixState : 0;
+    modernGain.gain.value = eraLayers ? Math.cos(eraMixState * Math.PI / 2) : 1;
+    eraGain.gain.value = eraLayers ? Math.sin(eraMixState * Math.PI / 2) : 0;
     modernGain.connect(out); eraGain.connect(out);
     var bag = { key: key, out: out, modernGain: modernGain, eraGain: eraGain,
                 hasEra: !!eraLayers, nodes: [], timers: [], dead: false };
@@ -15388,8 +15432,9 @@ var Sound = (function(){
     debug.eraMix = eraMixState;
     if (!ctx || !current || !current.hasEra) return;
     var t = ctx.currentTime;
-    current.modernGain.gain.setTargetAtTime(1 - eraMixState, t, 0.12);
-    current.eraGain.gain.setTargetAtTime(eraMixState, t, 0.12);
+    /* equal-power crossfade: midpoint gains ~0.707 each */
+    current.modernGain.gain.setTargetAtTime(Math.cos(eraMixState * Math.PI / 2), t, 0.12);
+    current.eraGain.gain.setTargetAtTime(Math.sin(eraMixState * Math.PI / 2), t, 0.12);
   }
   function retire(bag){
     bag.dead = true;
@@ -15416,9 +15461,38 @@ var Sound = (function(){
       btn.setAttribute("aria-pressed", on ? "true" : "false");
       btn.style.opacity = on ? "1" : "0.55";
     }
+    if (window.updateTimeChip) window.updateTimeChip();
   }
 
   /* First tap anywhere unlocks audio (autoplay rules). */
+  /* Fact-era scene (Notre-Dame c.1450): medieval market, synthesized.
+     Bells, crowd murmur, horses on stone, Seine water. Imagined sound,
+     no recording exists. Plays over a ducked modern scene. */
+  var factBag = null;
+  function stopFactEra(){
+    if (!factBag) return;
+    retire(factBag); factBag = null;
+    if (current) current.out.gain.setTargetAtTime(1, ctx.currentTime, 0.4);
+    debug.factEra = false;
+  }
+  function playFactEra(){
+    unlock();
+    if (!ctx) return false;
+    if (factBag){ stopFactEra(); return false; }
+    if (!enabled) setEnabled(true);
+    var out = ctx.createGain(); out.gain.value = 0; out.connect(master);
+    var bag = { key: "fact-era", out: out, nodes: [], timers: [], dead: false };
+    [ bed("brown","lowpass",170,0.04,[0.05,0.011,"g"]),
+      bed("pink","bandpass",620,0.02,[0.09,0.007,"g"],0.5),
+      ev("bell",[18,40],0.19), ev("hoof",[5,12],0.085),
+      ev("murmurSwell",[7,16],0.05), ev("lap",[7,16],0.025),
+      ev("coo",[8,18],0.04) ].forEach(function(L){ buildLayer(L, out, bag); });
+    out.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
+    if (current) current.out.gain.setTargetAtTime(0.25, ctx.currentTime, 0.4);
+    factBag = bag; debug.factEra = true;
+    return true;
+  }
+
   document.addEventListener("pointerdown", unlock);
   document.addEventListener("keydown", unlock);
   var btn = document.getElementById("soundBtn");
@@ -15427,7 +15501,9 @@ var Sound = (function(){
     setEnabled(!enabled);
   });
 
-  return { setScene: setScene, unlock: unlock, setEraMix: setEraMix };
+  return { setScene: setScene, unlock: unlock, setEraMix: setEraMix,
+           playFactEra: playFactEra, stopFactEra: stopFactEra,
+           isEnabled: function(){ return enabled; } };
 })();
 
 document.getElementById("gl").addEventListener("keydown", function(ev){
@@ -15464,14 +15540,17 @@ function setupTimeline(){
   timeImg.src = era.img;
   timeWrap.style.display = "flex";
 }
+window.updateTimeChip = function(){
+  timeChip.textContent = (timeChip.dataset.base || "") +
+    (eraMix > 0.15 && Sound.isEnabled() ? " \u00b7 Imagined sound of the era" : "");
+  timeChip.style.opacity = eraMix > 0.15 ? Math.min(1, eraMix * 1.6) : 0;
+};
 timeSlider.addEventListener("input", function(){
   var v = timeSlider.value / 100; /* 1 = today, 0 = then */
   eraMix = 1 - v;
   Sound.setEraMix(eraMix);
   timeImg.style.opacity = eraMix * 0.96;
-  timeChip.textContent = (timeChip.dataset.base || "") +
-    (eraMix > 0.15 ? " \u00b7 Imagined sound of the era" : "");
-  timeChip.style.opacity = eraMix > 0.15 ? Math.min(1, eraMix * 1.6) : 0;
+  window.updateTimeChip();
   timeThen.style.fontWeight = v < 0.5 ? "700" : "400";
 });
 
