@@ -13877,7 +13877,7 @@ function enterCity(c, startIdx){
   document.getElementById("galleryFacts").style.display = gal ? "flex" : "none";
   canvas.style.display = gal ? "none" : "block";
   compassEl.style.display = gal ? "none" : "flex";
-  if (gal){ timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0; }
+  if (gal){ timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0; Sound.setEraMix(0); }
   else setupTimeline();
   if (gal){ goToStop(stopIdx, true); Sound.setScene(c.id, stopIdx); return; }
   if (!gl) { showLoading(true, "This device could not start the 3D view. Tap here to go back."); loadingEl.onclick = function(){ loadingEl.onclick = null; exitCity(); }; return; }
@@ -13924,7 +13924,7 @@ function updateHud(){
 }
 function buildPins(){
   if (city && city.gallery){
-    timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0;
+    timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0; Sound.setEraMix(0);
     pinsEl.innerHTML = "";
     var gf = document.getElementById("galleryFacts");
     gf.innerHTML = "";
@@ -15075,6 +15075,57 @@ var Sound = (function(){
     bed("brown","lowpass",190,0.020),
     ev("bird",[6,14],0.045) ];
 
+  /* ---------- era soundscapes: imagined reconstructions ----------
+     No recordings exist for these years. Each scene is a plausible
+     reconstruction from what the place held then, synthesized live.
+     Modern layers (engines, electrical hum, motorboats) are absent
+     by design; the slider crossfades modern gain 1-eraMix against
+     era gain eraMix. Labeled on screen: "Imagined sound of the era". */
+  var ERA_SOUNDSCAPES = {
+    "paris:0": [ /* Notre-Dame Parvis 1900-1930: horse-drawn traffic still
+                    common on the parvis, cathedral bells, crowd, Seine.
+                    No electrical hum, no modern car passes. */
+      bed("brown","lowpass",160,0.038,[0.05,0.010,"g"]),
+      bed("pink","bandpass",640,0.013,[0.09,0.005,"g"],0.5),
+      ev("bell",[30,60],0.17), ev("hoof",[7,16],0.075),
+      ev("murmurSwell",[10,22],0.035), ev("lap",[8,18],0.02), ev("coo",[9,20],0.035) ],
+    "venice:0": [ /* Piazza San Marco 1496: procession crowd in Bellini's
+                     painting, campanile bells, pigeons. Abstract murmur
+                     only, no intelligible voices, no motors anywhere. */
+      bed("pink","bandpass",560,0.016,[0.07,0.006,"g"],0.45),
+      bed("brown","lowpass",150,0.012),
+      ev("bell",[36,70],0.13), ev("murmurSwell",[8,18],0.045),
+      ev("flutter",[6,14],0.05), ev("coo",[6,15],0.045), ev("gull",[20,42],0.03) ],
+    "venice:1": [ /* Piazzetta 1850s: oared gondolas and cargo boats,
+                     water on stone, gulls, bells. Steam vaporetti had
+                     not yet replaced oars on this waterfront. */
+      bed("pink","lowpass",460,0.06,[0.09,0.017,"g"]),
+      ev("lap",[2.5,6],0.05), ev("oar",[5,12],0.055),
+      ev("gull",[9,20],0.055), ev("knock",[10,24],0.045), ev("bell",[50,95],0.09) ],
+    "rome:0": [ /* Colosseum 1865: quiet ruin in open countryside,
+                   wind, birds, a passing carriage, grazing sheep bells.
+                   No traffic ring around it yet. */
+      bed("pink","bandpass",520,0.022,[0.06,200,"hz"],0.9),
+      bed("white","highpass",6000,0.007,[0.08,0.003,"g"]),
+      ev("bird",[3,9],0.065), ev("sheepBell",[6,15],0.035),
+      ev("hoof",[22,45],0.045), ev("gravel",[10,22],0.03) ],
+    "rome:3": [ /* Pantheon c.1760: stone hush, oculus drip, soft
+                   visitors, a muffled distant bell. No modern crowd
+                   machinery, no traffic through the portico. */
+      bed("pink","lowpass",300,0.018,[0.05,0.006,"g"]),
+      bed("pink","bandpass",520,0.013,[0.07,0.006,"g"],0.4),
+      ev("drip",[9,22],0.055), ev("murmurSwell",[14,28],0.026),
+      ev("bell",[65,120],0.055), ev("gravel",[12,26],0.022) ],
+    "dusseldorf:0": [ /* Königsallee 1897: Stadtgraben canal water,
+                         chestnut leaves, horse carriages on the avenue,
+                         birds, distant church bell. No car traffic. */
+      bed("pink","lowpass",500,0.034,[0.08,0.011,"g"]),
+      bed("white","highpass",5600,0.008,[0.1,0.003,"g"]),
+      ev("lap",[4,10],0.03), ev("hoof",[9,20],0.06),
+      ev("bird",[4,11],0.055), ev("bell",[55,105],0.07) ]
+  };
+  var eraMixState = 0;
+
   /* ---------- graph ---------- */
   function makeNoise(kind){
     var len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -15280,6 +15331,29 @@ var Sound = (function(){
         tone(out, "sine", 980, 520, t, 0.28, g * 0.7, 0.006);
         tone(out, "sine", 980, 520, t + 0.38, 0.28, g * 0.22, 0.006);
         break;
+      case "hoof": { /* horse clip-clop on stone, passing */
+        n = 6 + Math.floor(Math.random() * 5);
+        for (i = 0; i < n; i++){
+          var ht = t + i * 0.34;
+          tone(out, "sine", 190, 110, ht, 0.09, g * (0.55 + Math.random() * 0.3), 0.006);
+          tone(out, "sine", 230, 130, ht + 0.13, 0.09, g * (0.45 + Math.random() * 0.3), 0.006);
+          noiseHit(out, "white", "bandpass", 1800, 2.2, ht, 0.05, g * 0.22, 0.005);
+        }
+        noiseHit(out, "brown", "lowpass", 240, 0.7, t, n * 0.34, g * 0.35, n * 0.17);
+        break; }
+      case "oar": /* oar dip, pull, and dripping lift */
+        noiseHit(out, "pink", "lowpass", 700, 0.8, t, 0.7, g, 0.18, 380);
+        tone(out, "sine", 120, 76, t + 0.1, 0.4, g * 0.4, 0.02);
+        noiseHit(out, "white", "highpass", 3200, 0.8, t + 0.75, 0.35, g * 0.3, 0.08);
+        break;
+      case "sheepBell": /* small grazing bell, bright and irregular */
+        n = 2 + Math.floor(Math.random() * 3);
+        for (i = 0; i < n; i++){
+          var bf2 = 1560 + Math.random() * 500, bt = t + i * (0.28 + Math.random() * 0.3);
+          tone(out, "sine", bf2, null, bt, 0.5, g * 0.4, 0.005);
+          tone(out, "sine", bf2 * 2.76, null, bt, 0.3, g * 0.14, 0.005);
+        }
+        break;
       case "murmurSwell": /* voices drifting nearer, then away */
         noiseHit(out, "pink", "bandpass", 620, 0.45, t, 5.5, g, 2.4, 480);
         break;
@@ -15289,15 +15363,33 @@ var Sound = (function(){
   /* ---------- scene crossfade ---------- */
   function startScene(key){
     var layers = SOUNDSCAPES[key] || DEFAULT_SCENE;
+    var eraLayers = ERA_SOUNDSCAPES[key] || null;
     var out = ctx.createGain();
     out.gain.value = 0;
     out.connect(master);
-    var bag = { key: key, out: out, nodes: [], timers: [], dead: false };
-    layers.forEach(function(L){ buildLayer(L, out, bag); });
+    var modernGain = ctx.createGain(), eraGain = ctx.createGain();
+    modernGain.gain.value = eraLayers ? 1 - eraMixState : 1;
+    eraGain.gain.value = eraLayers ? eraMixState : 0;
+    modernGain.connect(out); eraGain.connect(out);
+    var bag = { key: key, out: out, modernGain: modernGain, eraGain: eraGain,
+                hasEra: !!eraLayers, nodes: [], timers: [], dead: false };
+    layers.forEach(function(L){ buildLayer(L, modernGain, bag); });
+    if (eraLayers) eraLayers.forEach(function(L){ buildLayer(L, eraGain, bag); });
     out.gain.setTargetAtTime(1, ctx.currentTime, 0.65); /* ~2s arrival */
     if (current) retire(current);
     current = bag;
     debug.scenes++; debug.lastKey = key; debug.layers = layers.length;
+    debug.hasEra = bag.hasEra; debug.eraMix = eraMixState;
+    debug.modernGain = function(){ return current ? current.modernGain.gain.value : null; };
+    debug.eraGain = function(){ return current ? current.eraGain.gain.value : null; };
+  }
+  function setEraMix(m){
+    eraMixState = Math.max(0, Math.min(1, m));
+    debug.eraMix = eraMixState;
+    if (!ctx || !current || !current.hasEra) return;
+    var t = ctx.currentTime;
+    current.modernGain.gain.setTargetAtTime(1 - eraMixState, t, 0.12);
+    current.eraGain.gain.setTargetAtTime(eraMixState, t, 0.12);
   }
   function retire(bag){
     bag.dead = true;
@@ -15335,7 +15427,7 @@ var Sound = (function(){
     setEnabled(!enabled);
   });
 
-  return { setScene: setScene, unlock: unlock };
+  return { setScene: setScene, unlock: unlock, setEraMix: setEraMix };
 })();
 
 document.getElementById("gl").addEventListener("keydown", function(ev){
@@ -15356,16 +15448,18 @@ var timeThen = document.getElementById("timeThen");
 var timeChip = document.getElementById("timeChip");
 var eraMix = 0;
 function setupTimeline(){
-  if (city && city.gallery){ timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0; return; }
+  if (city && city.gallery){ timeWrap.style.display = "none"; timeImg.style.opacity = 0; timeChip.style.opacity = 0; eraMix = 0; Sound.setEraMix(0); return; }
   var stop = city && city.stops[stopIdx];
   var era = (stop && stop.timeView) ? stop.timeView : null;
   timeSlider.value = 100;
   eraMix = 0;
+  Sound.setEraMix(0);
   timeImg.style.opacity = 0;
   timeChip.style.opacity = 0;
   if (!era){ timeWrap.style.display = "none"; timeImg.removeAttribute("src"); return; }
   timeThen.textContent = era.era;
-  timeChip.textContent = era.era + " \u00b7 same viewpoint";
+  timeChip.dataset.base = era.era + " \u00b7 same viewpoint";
+  timeChip.textContent = timeChip.dataset.base;
   timeChip.title = era.credit || "";
   timeImg.src = era.img;
   timeWrap.style.display = "flex";
@@ -15373,7 +15467,10 @@ function setupTimeline(){
 timeSlider.addEventListener("input", function(){
   var v = timeSlider.value / 100; /* 1 = today, 0 = then */
   eraMix = 1 - v;
+  Sound.setEraMix(eraMix);
   timeImg.style.opacity = eraMix * 0.96;
+  timeChip.textContent = (timeChip.dataset.base || "") +
+    (eraMix > 0.15 ? " \u00b7 Imagined sound of the era" : "");
   timeChip.style.opacity = eraMix > 0.15 ? Math.min(1, eraMix * 1.6) : 0;
   timeThen.style.fontWeight = v < 0.5 ? "700" : "400";
 });
