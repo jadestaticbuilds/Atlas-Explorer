@@ -15126,47 +15126,51 @@ var Sound = (function(){
      by design; the slider equal-power crossfades modern gain
      cos(eraMix*pi/2) against era gain sin(eraMix*pi/2). Labeled on screen: "Imagined sound of the era". */
   var ERA_SOUNDSCAPES = {
-    "paris:0": [ /* Notre-Dame Parvis 1900-1930: horse-drawn traffic still
-                    common on the parvis, cathedral bells, crowd, Seine.
-                    No electrical hum, no modern car passes. */
-      bed("brown","lowpass",160,0.038,[0.05,0.010,"g"]),
-      bed("pink","bandpass",640,0.013,[0.09,0.005,"g"],0.5),
-      ev("bell",[30,60],0.17), ev("hoof",[7,16],0.075),
-      ev("murmurSwell",[10,22],0.035), ev("lap",[8,18],0.02), ev("coo",[9,20],0.035) ],
-    "venice:0": [ /* Piazza San Marco 1496: procession crowd in Bellini's
-                     painting, campanile bells, pigeons. Abstract murmur
-                     only, no intelligible voices, no motors anywhere. */
-      bed("pink","bandpass",560,0.016,[0.07,0.006,"g"],0.45),
-      bed("brown","lowpass",150,0.012),
-      ev("bell",[36,70],0.13), ev("murmurSwell",[8,18],0.045),
-      ev("flutter",[6,14],0.05), ev("coo",[6,15],0.045), ev("gull",[20,42],0.03) ],
-    "venice:1": [ /* Piazzetta 1850s: oared gondolas and cargo boats,
-                     water on stone, gulls, bells. Steam vaporetti had
-                     not yet replaced oars on this waterfront. */
-      bed("pink","lowpass",460,0.06,[0.09,0.017,"g"]),
-      ev("lap",[2.5,6],0.05), ev("oar",[5,12],0.055),
-      ev("gull",[9,20],0.055), ev("knock",[10,24],0.045), ev("bell",[50,95],0.09) ],
-    "rome:0": [ /* Colosseum 1865: quiet ruin in open countryside,
-                   wind, birds, a passing carriage, grazing sheep bells.
-                   No traffic ring around it yet. */
+    "paris:0": [ /* Notre-Dame Parvis postcard 1900-1930: open paved
+                    square, strolling pedestrians, horse carriages crossing
+                    before the facade, pigeons, cathedral bells. */
+      bed("brown","lowpass",160,0.034,[0.05,0.009,"g"]),
+      bed("pink","bandpass",640,0.012,[0.09,0.005,"g"],0.5),
+      ev("bell",[30,60],0.16), ev("hoof",[8,18],0.07),
+      ev("gravel",[6,14],0.035), ev("murmurSwell",[12,24],0.03),
+      ev("flutter",[10,22],0.04), ev("coo",[9,20],0.035) ],
+    "venice:0": [ /* Bellini 1496: formal religious procession crossing
+                     the piazza, clergy and guild banners, onlookers lining
+                     the square. Slow chant, measured footsteps, campanile
+                     bells, subdued crowd. No pigeon or gull emphasis. */
+      bed("pink","bandpass",540,0.014,[0.07,0.005,"g"],0.45),
+      bed("brown","lowpass",150,0.011),
+      ev("chant",[16,30],0.05), ev("bell",[40,75],0.12),
+      ev("gravel",[5,11],0.04), ev("murmurSwell",[10,20],0.04) ],
+    "venice:1": [ /* Piazzetta 1850s photograph is a night waterfront:
+                     moored boats, lion column, Doge palace in darkness.
+                     Quiet lagoon water, hulls knocking softly, one distant
+                     oar, sparse night bell. No daytime gull chorus. */
+      bed("pink","lowpass",420,0.052,[0.09,0.015,"g"]),
+      bed("brown","lowpass",150,0.016),
+      ev("lap",[3,7],0.045), ev("knock",[8,20],0.04),
+      ev("oar",[18,36],0.04), ev("bell",[65,120],0.07) ],
+    "rome:0": [ /* Colosseum 1865 photograph: empty grass and dirt road
+                   before a silent ruin, few if any figures. Wind, birds,
+                   distant sheep bells, rare carriage far off. */
       bed("pink","bandpass",520,0.022,[0.06,200,"hz"],0.9),
       bed("white","highpass",6000,0.007,[0.08,0.003,"g"]),
       ev("bird",[3,9],0.065), ev("sheepBell",[6,15],0.035),
       ev("hoof",[22,45],0.045), ev("gravel",[10,22],0.03) ],
-    "rome:3": [ /* Pantheon c.1760: stone hush, oculus drip, soft
-                   visitors, a muffled distant bell. No modern crowd
-                   machinery, no traffic through the portico. */
+    "rome:3": [ /* Piranesi Pantheon c.1760: vast interior, small figures
+                   dwarfed under the oculus light. Stone hush, slow
+                   footsteps, hushed voices, rare drip. */
       bed("pink","lowpass",300,0.018,[0.05,0.006,"g"]),
       bed("pink","bandpass",520,0.013,[0.07,0.006,"g"],0.4),
       ev("drip",[9,22],0.055), ev("murmurSwell",[14,28],0.026),
       ev("bell",[65,120],0.055), ev("gravel",[12,26],0.022) ],
-    "dusseldorf:0": [ /* Königsallee 1897: Stadtgraben canal water,
-                         chestnut leaves, horse carriages on the avenue,
-                         birds, distant church bell. No car traffic. */
+    "dusseldorf:0": [ /* Königsallee Stadtgraben 1897: still canal,
+                         tree-lined promenade with strollers, carriages on
+                         the avenue beyond. Leaves, footsteps, birds. */
       bed("pink","lowpass",500,0.034,[0.08,0.011,"g"]),
       bed("white","highpass",5600,0.008,[0.1,0.003,"g"]),
       ev("lap",[4,10],0.03), ev("hoof",[9,20],0.06),
-      ev("bird",[4,11],0.055), ev("bell",[55,105],0.07) ]
+      ev("bird",[4,11],0.055), ev("gravel",[7,16],0.03), ev("bell",[55,105],0.07) ]
   };
   var eraMixState = 0;
 
@@ -15398,6 +15402,47 @@ var Sound = (function(){
           tone(out, "sine", bf2 * 2.76, null, bt, 0.3, g * 0.14, 0.005);
         }
         break;
+      case "trumpet": { /* herald trumpet fanfare, brass-ish harmonics */
+        var notes=[392,523.25,659.25,523.25,783.99];
+        notes.forEach(function(f,i){
+          var tt=t+i*0.34, dur=(i===notes.length-1?1.1:0.32);
+          [1,2,3,4].forEach(function(h){
+            tone(out,"sawtooth",f*h,null,tt,dur,g*0.16/h,0.035);
+          });
+          noiseHit(out,"pink","bandpass",1800,1.1,tt,dur,g*0.05,0.03);
+        });
+        break; }
+      case "cheer": /* crowd cheer swell, abstract voices, no words */
+        noiseHit(out,"pink","bandpass",900,0.4,t,4.2,g,1.1,650);
+        noiseHit(out,"pink","bandpass",1450,0.6,t+0.5,3.2,g*0.55,0.9,1050);
+        for(i=0;i<10;i++)
+          noiseHit(out,"white","bandpass",1700+Math.random()*900,2.4,t+0.4+Math.random()*2.2,0.16,g*0.12,0.03);
+        break;
+      case "harness": /* harness and armour jingle as horses pass */
+        for(i=0;i<14;i++){
+          var hf=2600+Math.random()*2400, ht2=t+Math.random()*2.6;
+          tone(out,"sine",hf,null,ht2,0.22,g*(0.10+Math.random()*0.14),0.004);
+          tone(out,"sine",hf*1.51,null,ht2,0.14,g*0.05,0.004);
+        }
+        break;
+      case "processionHoof": { /* many mounted horses passing in column */
+        for(var horse=0;horse<4;horse++){
+          var off=horse*0.17+Math.random()*0.05;
+          for(i=0;i<9;i++){
+            var pt=t+off+i*0.36;
+            tone(out,"sine",175+horse*14,105,pt,0.09,g*(0.34+Math.random()*0.2),0.006);
+            tone(out,"sine",215+horse*14,125,pt+0.14,0.09,g*(0.28+Math.random()*0.18),0.006);
+            noiseHit(out,"white","bandpass",1650,2.0,pt,0.05,g*0.13,0.005);
+          }
+        }
+        noiseHit(out,"brown","lowpass",230,0.7,t,3.6,g*0.42,1.7);
+        break; }
+      case "chant": /* distant processional chant, wordless tones */
+        [220,261.63,293.66,261.63].forEach(function(f,i){
+          tone(out,"sine",f,null,t+i*1.15,1.5,g*0.32,0.35);
+          tone(out,"sine",f*2,null,t+i*1.15,1.5,g*0.07,0.35);
+        });
+        break;
       case "murmurSwell": /* voices drifting nearer, then away */
         noiseHit(out, "pink", "bandpass", 620, 0.45, t, 5.5, g, 2.4, 480);
         break;
@@ -15465,9 +15510,10 @@ var Sound = (function(){
   }
 
   /* First tap anywhere unlocks audio (autoplay rules). */
-  /* Fact-era scene (Notre-Dame c.1450): medieval market, synthesized.
-     Bells, crowd murmur, horses on stone, Seine water. Imagined sound,
-     no recording exists. Plays over a ducked modern scene. */
+  /* Fact-era scene matches the c.1450 miniature: Louis of Anjou's royal
+     entry into Paris in 1385. Mounted procession with banners passing
+     before the city walls, herald trumpets, cheering crowd, harness and
+     armour jingle, church bells. Not a market scene. Imagined sound. */
   var factBag = null;
   function stopFactEra(){
     if (!factBag) return;
@@ -15482,11 +15528,12 @@ var Sound = (function(){
     if (!enabled) setEnabled(true);
     var out = ctx.createGain(); out.gain.value = 0; out.connect(master);
     var bag = { key: "fact-era", out: out, nodes: [], timers: [], dead: false };
-    [ bed("brown","lowpass",170,0.04,[0.05,0.011,"g"]),
-      bed("pink","bandpass",620,0.02,[0.09,0.007,"g"],0.5),
-      ev("bell",[18,40],0.19), ev("hoof",[5,12],0.085),
-      ev("murmurSwell",[7,16],0.05), ev("lap",[7,16],0.025),
-      ev("coo",[8,18],0.04) ].forEach(function(L){ buildLayer(L, out, bag); });
+    [ bed("brown","lowpass",165,0.042,[0.05,0.011,"g"]),
+      bed("pink","bandpass",700,0.02,[0.09,0.007,"g"],0.5),
+      ev("processionHoof",[4,8],0.11), ev("harness",[3,7],0.07),
+      ev("trumpet",[14,28],0.09), ev("cheer",[8,16],0.07),
+      ev("murmurSwell",[6,13],0.05), ev("bell",[24,48],0.17)
+    ].forEach(function(L){ buildLayer(L, out, bag); });
     out.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
     if (current) current.out.gain.setTargetAtTime(0.25, ctx.currentTime, 0.4);
     factBag = bag; debug.factEra = true;
