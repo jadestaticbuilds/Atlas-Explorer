@@ -152,7 +152,7 @@
      same HUD, same cards, framed for a wide screen. */
   @media (min-width:900px){
     /* Picker */
-    #picker{padding:36px 40px 48px}
+    #picker{padding:calc(36px + env(safe-area-inset-top)) max(40px,env(safe-area-inset-right)) 48px max(40px,env(safe-area-inset-left));padding-bottom:max(48px,calc(18px + env(safe-area-inset-bottom)))}
     #picker .kicker{margin-top:18px}
     #picker h1{font-size:56px}
     #picker .sub{font-size:16px;margin-bottom:30px}
@@ -167,36 +167,36 @@
     .picker-toggle button:hover{border-color:rgba(216,169,78,.8);color:#e9c87e}
 
     /* Walk HUD: more air, controls grouped instead of stretched edge to edge */
-    .hud-top{padding:18px 28px 34px;gap:12px}
+    .hud-top{padding:calc(18px + env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) 34px max(28px,env(safe-area-inset-left));gap:12px}
     .hud-top .city{font-size:11px}
     .hud-top .stop{font-size:28px}
     .hud-top .count{font-size:13px}
     .hud-btn{padding:12px 18px;font-size:14px}
     .hud-btn:hover,.walk-btn:hover{border-color:rgba(216,169,78,.7)}
-    .hud-bottom{padding:34px 28px 28px;justify-content:center}
+    .hud-bottom{padding:34px max(28px,env(safe-area-inset-right)) 28px max(28px,env(safe-area-inset-left));padding-bottom:max(34px,calc(28px + env(safe-area-inset-bottom)));justify-content:center}
     .walk-btn{flex:0 1 340px;padding:15px 14px;font-size:15px}
     .dots{flex:none;padding:0 10px}
-    #compass{top:96px;right:28px;width:52px;height:52px;font-size:12px}
+    #compass{top:calc(96px + env(safe-area-inset-top));right:max(28px,env(safe-area-inset-right));width:52px;height:52px;font-size:12px}
     .pin:hover{background:rgba(216,169,78,.45);color:#fff}
 
     /* Timeline + chip centered at a readable width */
-    #timeWrap{left:50%;right:auto;transform:translateX(-50%);width:min(720px,calc(100vw - 56px));bottom:106px}
-    #timeChip{top:100px;font-size:13px}
+    #timeWrap{left:50%;right:auto;transform:translateX(-50%);width:min(720px,calc(100vw - 56px - env(safe-area-inset-left) - env(safe-area-inset-right)));bottom:calc(106px + env(safe-area-inset-bottom))}
+    #timeChip{top:calc(100px + env(safe-area-inset-top));font-size:13px}
 
     /* Fact card: docked right at a readable measure instead of a wide sheet */
-    #fact{left:auto;right:28px;bottom:176px;width:min(480px,calc(100vw - 56px));max-width:480px;margin:0;padding:20px 22px 16px;max-height:min(68dvh,720px)}
+    #fact{left:auto;right:max(28px,env(safe-area-inset-right));bottom:calc(176px + env(safe-area-inset-bottom));width:min(480px,calc(100vw - 56px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-width:480px;margin:0;padding:20px 22px 16px;max-height:min(68dvh,720px,calc(100dvh - 252px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
     #fact h3{font-size:23px}
     #fact p{font-size:15.5px}
     .era-card{flex-basis:62%}
     .deep p{font-size:14.5px}
 
     /* Gallery places */
-    #galleryFacts{left:28px;right:28px;bottom:120px;justify-content:center}
+    #galleryFacts{left:max(28px,env(safe-area-inset-left));right:max(28px,env(safe-area-inset-right));bottom:calc(120px + env(safe-area-inset-bottom));justify-content:center}
     #galleryFacts button:hover{border-color:#f2e7cf;background:rgba(216,169,78,.3)}
-    #galleryCredit{left:28px;bottom:182px}
+    #galleryCredit{left:max(28px,env(safe-area-inset-left));bottom:calc(182px + env(safe-area-inset-bottom))}
 
     /* Credits + add-place: centered reading column */
-    #credits,#addForm{padding:48px 40px 56px}
+    #credits,#addForm{padding:calc(48px + env(safe-area-inset-top)) max(40px,env(safe-area-inset-right)) 56px max(40px,env(safe-area-inset-left));padding-bottom:max(56px,calc(40px + env(safe-area-inset-bottom)))}
     #credits>*,#addForm>*{max-width:720px;margin-left:auto;margin-right:auto}
     #credits h2,#addForm h2{font-size:30px}
     #credits p{font-size:14px}
@@ -210,19 +210,19 @@
     #picker,#fact,#credits,#addForm{scrollbar-width:thin;scrollbar-color:rgba(216,169,78,.45) transparent}
   }
   @media (min-width:1280px){
-    #picker{padding-left:56px;padding-right:56px}
+    #picker{padding-left:max(56px,env(safe-area-inset-left));padding-right:max(56px,env(safe-area-inset-right))}
     #picker h1{font-size:64px}
     #mapView{max-width:1180px}
     #cityList[style*="block"]{grid-template-columns:repeat(3,1fr);gap:20px;max-width:1180px}
-    .hud-top{padding-left:40px;padding-right:40px}
+    .hud-top{padding-left:max(40px,env(safe-area-inset-left));padding-right:max(40px,env(safe-area-inset-right))}
     .hud-top .stop{font-size:32px}
-    .hud-bottom{padding-left:40px;padding-right:40px}
+    .hud-bottom{padding-left:max(40px,env(safe-area-inset-left));padding-right:max(40px,env(safe-area-inset-right))}
     .walk-btn{flex-basis:380px}
-    #compass{right:40px}
-    #timeWrap{width:min(820px,calc(100vw - 80px))}
-    #fact{right:40px;width:min(520px,calc(100vw - 80px));max-width:520px}
-    #galleryFacts{left:40px;right:40px}
-    #galleryCredit{left:40px}
+    #compass{right:max(40px,env(safe-area-inset-right))}
+    #timeWrap{width:min(820px,calc(100vw - 80px - env(safe-area-inset-left) - env(safe-area-inset-right)))}
+    #fact{right:max(40px,env(safe-area-inset-right));width:min(520px,calc(100vw - 80px - env(safe-area-inset-left) - env(safe-area-inset-right)));max-width:520px}
+    #galleryFacts{left:max(40px,env(safe-area-inset-left));right:max(40px,env(safe-area-inset-right))}
+    #galleryCredit{left:max(40px,env(safe-area-inset-left))}
   }
   @media (min-width:1600px){
     #mapView{max-width:1320px}
