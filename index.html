@@ -120,6 +120,8 @@
   #addForm .row button{flex:1;padding:12px;border-radius:12px;border:1px solid rgba(216,169,78,.6);background:rgba(216,169,78,.16);color:#e9c87e;font-size:14px;cursor:pointer}
   #addForm .row button[disabled]{opacity:.45;cursor:default}
   #addForm .row button.ghost{background:transparent;border-color:rgba(255,255,255,.25);color:#c8d4e2}
+  #listenBtn{position:absolute;top:calc(116px + env(safe-area-inset-top));right:14px;z-index:9;display:none}
+  #listenBtn.on{background:rgba(216,169,78,.85);color:#14100a;border-color:rgba(255,255,255,.5)}
   #compass{position:absolute;top:calc(64px + env(safe-area-inset-top));right:14px;z-index:8;width:44px;height:44px;border-radius:50%;background:rgba(7,10,16,.55);border:1px solid rgba(255,255,255,.22);color:#e9c87e;font-size:11px;display:flex;align-items:center;justify-content:center;pointer-events:none}
   .city-card .visited{position:absolute;top:10px;left:10px;z-index:2;background:rgba(7,10,16,.65);color:#9fd8a8;border:1px solid rgba(159,216,168,.5);border-radius:999px;padding:3px 9px;font-size:11px;letter-spacing:.05em}
   .map-pin.visited .dot{background:#9fd8a8}
@@ -271,6 +273,7 @@
     <canvas id="gl" tabindex="0" role="application" aria-label="Panorama. Arrow keys look around, plus and minus zoom."></canvas>
     <div id="pins"></div>
     <div id="compass" title="View heading">N</div>
+    <button class="hud-btn" id="listenBtn" type="button" aria-pressed="false">&#9654; Listen here</button>
     <img id="timeImg" alt="">
     <div id="timeChip"></div>
     <div id="timeWrap"><span id="timeThen"></span><input type="range" id="timeSlider" min="0" max="100" value="100" aria-label="Timeline, drag to travel in time"><span>Today</span></div>
@@ -13983,6 +13986,7 @@ function enterCity(c, startIdx){
   requestAnimationFrame(frame);
 }
 function exitCity(){
+  ListenHere.stop();
   goToken++;
   showLoading(false);
   walkEl.style.display = "none";
@@ -14008,6 +14012,7 @@ function updateHud(){
   nextBtn.disabled = stopIdx === city.stops.length - 1 && !nextCity;
   prevName.textContent = stopIdx > 0 ? city.stops[stopIdx - 1].name : (prevCity ? prevCity.name : "");
   nextName.textContent = stopIdx < city.stops.length - 1 ? city.stops[stopIdx + 1].name : (nextCity ? nextCity.name : "");
+  ListenHere.refresh();
   dotsEl.innerHTML = "";
   city.stops.forEach(function(_, i){
     var s = document.createElement("span");
@@ -14332,6 +14337,87 @@ nextBtn.addEventListener("click", function(){
   else { var nc = adjacentCity(1); if (nc) enterCity(nc, 0); }
 });
 
+
+/* ---------- Listen here: real field recordings, prototype 3 stops ---------- */
+var ListenHere = (function(){
+  var TRACKS = {
+    "paris|Notre-Dame Parvis": {
+      src: "listen-paris-notredame.mp3",
+      credit: 'Real field recording in front of Notre-Dame, tourists on the parvis, recorded 2 Jan 2019 by <a href="https://archive.org/details/aporee_42440_48402">Vincent Duseigne</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, via Radio Aporee. Excerpt trimmed and level-matched.'
+    },
+    "venice|San Giuseppe Bridge": {
+      src: "listen-venice-canal.mp3",
+      credit: 'Real field recording at a waterside cafe in Venice, boats and people passing, recorded Oct 2011 by <a href="https://freesound.org/people/aarom/sounds/132986/">aarom</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>, via Freesound. Excerpt trimmed and level-matched.'
+    },
+    "kyoto|Kennin-ji Garden Corridor": {
+      src: "listen-kyoto-temple.mp3",
+      credit: 'Real field recording at a small temple near the Philosopher\u2019s Road, Kyoto, recorded 22 May 2018 by <a href="https://freesound.org/people/LG/sounds/462733/">LG</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched.'
+    }
+  };
+  var btn = document.getElementById("listenBtn");
+  var actx = null, master = null, panner = null, buffer = null, sources = [], timer = null, playing = false, baseYaw = 0, current = null;
+  function key(){ return (typeof city !== "undefined" && city) ? city.id + "|" + city.stops[stopIdx].name : ""; }
+  function creditFor(cid, name){ var t = TRACKS[cid + "|" + name]; return t ? t.credit : ""; }
+  function refresh(){
+    current = TRACKS[key()] || null;
+    btn.style.display = current ? "block" : "none";
+    if (!current && playing) stop();
+    btn.innerHTML = playing ? "&#9632; Listening" : "&#9654; Listen here";
+    btn.classList.toggle("on", playing);
+    btn.setAttribute("aria-pressed", playing ? "true" : "false");
+  }
+  function schedule(){
+    if (!playing || !buffer) return;
+    var dur = buffer.duration, xf = 2, t0 = actx.currentTime + 0.05;
+    function voice(at){
+      var src = actx.createBufferSource(); src.buffer = buffer;
+      var g = actx.createGain();
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(1, at + xf);
+      g.gain.setValueAtTime(1, at + dur - xf);
+      g.gain.linearRampToValueAtTime(0, at + dur);
+      src.connect(g); g.connect(panner);
+      src.start(at); src.stop(at + dur + 0.1);
+      sources.push(src);
+      src.onended = function(){ var i = sources.indexOf(src); if (i >= 0) sources.splice(i, 1); };
+    }
+    voice(t0);
+    timer = setInterval(function(){ if (playing) voice(actx.currentTime + (dur - xf) - ((actx.currentTime - t0) % (dur - xf)) - 0); }, (dur - xf) * 1000);
+    /* simpler: chain with timeout aligned to loop length */
+    clearInterval(timer);
+    (function chain(nextAt){
+      timer = setTimeout(function(){ if (!playing) return; voice(nextAt); chain(nextAt + dur - xf); }, Math.max(0, (nextAt - actx.currentTime) * 1000));
+    })(t0 + dur - xf);
+  }
+  function start(){
+    if (!current) return;
+    if (!actx){
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      master = actx.createGain(); master.gain.value = 0.55;
+      panner = actx.createStereoPanner ? actx.createStereoPanner() : actx.createGain();
+      panner.connect(master); master.connect(actx.destination);
+      setInterval(function(){ if (playing && panner.pan) panner.pan.value = Math.sin(yaw - baseYaw) * 0.55; }, 120);
+    }
+    actx.resume();
+    btn.innerHTML = "Loading sound\u2026";
+    fetch(current.src).then(function(r){ if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(function(ab){ return actx.decodeAudioData(ab); })
+      .then(function(buf){
+        buffer = buf; playing = true; baseYaw = yaw;
+        schedule(); refresh();
+      }).catch(function(){ playing = false; btn.innerHTML = "Sound unavailable"; setTimeout(refresh, 2200); });
+  }
+  function stop(){
+    playing = false;
+    if (timer) { clearTimeout(timer); clearInterval(timer); timer = null; }
+    sources.slice().forEach(function(src){ try { src.stop(); } catch(e){} });
+    sources = [];
+    refresh();
+  }
+  btn.addEventListener("click", function(){ playing ? stop() : start(); });
+  return { refresh: refresh, stop: stop, creditFor: creditFor, isPlaying: function(){ return playing; } };
+})();
+
 /* ---------- Credits ---------- */
 var creditsEl = document.getElementById("credits");
 document.getElementById("creditsBtn").addEventListener("click", function(){
@@ -14339,7 +14425,8 @@ document.getElementById("creditsBtn").addEventListener("click", function(){
   body.innerHTML = "";
   city.stops.forEach(function(s){
     var p = document.createElement("p");
-    p.innerHTML = "<strong>" + s.name + "</strong><br>" + (s.credit || "");
+    var lc = ListenHere.creditFor(city.id, s.name);
+    p.innerHTML = "<strong>" + s.name + "</strong><br>" + (s.credit || "") + (lc ? "<br>Listen here: " + lc : "");
     body.appendChild(p);
   });
   var note = document.createElement("p");
