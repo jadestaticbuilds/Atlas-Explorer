@@ -58,6 +58,34 @@
   #worldMap .map-pin .dot{width:8px;height:8px}
   .map-pin.below .lbl{left:50%;right:auto;top:17px;transform:translateX(-50%)}
   .map-pin.above .lbl{left:50%;right:auto;top:auto;bottom:17px;transform:translateX(-50%)}
+
+  /* ---------- Globe picker ---------- */
+  #globeView{max-width:860px;margin:0 auto}
+  #globeStage{position:relative;height:min(62dvh,560px);min-height:340px;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.10);background:radial-gradient(90% 90% at 50% 42%,#14243a 0%,#070c14 68%);touch-action:none;cursor:grab}
+  #globeStage:active{cursor:grabbing}
+  #globeCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #globePins{position:absolute;inset:0;overflow:hidden}
+  .globe-pin{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;background:none;border:none;cursor:pointer;z-index:3;padding:0}
+  .globe-pin .dot{position:absolute;left:50%;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#e9c87e;border:2px solid #0a0e14;box-shadow:0 0 0 2px rgba(233,200,126,.55),0 2px 8px rgba(0,0,0,.65)}
+  .globe-pin.visited .dot{background:#9fd8a8;box-shadow:0 0 0 2px rgba(159,216,168,.5),0 2px 8px rgba(0,0,0,.65)}
+  .globe-pin .lbl{position:absolute;left:27px;top:50%;transform:translateY(-50%);white-space:nowrap;font-family:Georgia,"Times New Roman",serif;font-size:13.5px;color:#f2e7cf;text-shadow:0 1px 6px rgba(0,0,0,.95),0 0 3px rgba(0,0,0,.95);opacity:0;transition:opacity .2s;pointer-events:none}
+  #globeStage.zoomed .globe-pin .lbl,.globe-pin.sel .lbl{opacity:1}
+  .globe-pin.sel .dot{background:#fff3d6;box-shadow:0 0 0 3px rgba(233,200,126,.9),0 0 14px rgba(233,200,126,.8)}
+  .globe-pin:focus-visible{outline:2px solid #e9c87e;outline-offset:-6px;border-radius:50%}
+  #globeHint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:4;background:rgba(7,10,16,.55);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 13px;font-size:11.5px;color:#c8d4e2;white-space:nowrap;pointer-events:none}
+  #globeCard{display:none;margin-top:14px;background:rgba(12,17,25,.92);border:1px solid rgba(216,169,78,.45);border-radius:16px;overflow:hidden}
+  #globeCard .gc-row{display:flex;gap:14px;padding:14px}
+  #globeCard img{width:112px;height:84px;object-fit:cover;border-radius:10px;flex:none;background:#131c28}
+  #globeCard .gc-name{font-family:Georgia,"Times New Roman",serif;font-size:24px;line-height:1.1}
+  #globeCard .gc-country{letter-spacing:.22em;font-size:10.5px;color:#e9c87e;text-transform:uppercase;margin-bottom:3px}
+  #globeCard .gc-line{color:#c8d4e2;font-size:13.5px;line-height:1.5;margin-top:4px}
+  #globeCard .gc-stops{color:#8fa3ba;font-size:12px;margin-top:5px}
+  #globeCard .gc-actions{display:flex;gap:10px;padding:0 14px 14px}
+  #globeEnter{flex:1;min-height:48px;border-radius:12px;border:1px solid rgba(216,169,78,.7);background:rgba(216,169,78,.2);color:#f3d894;font-size:15px;cursor:pointer}
+  #globeEnter:active{background:rgba(216,169,78,.45)}
+  #globeClose{min-width:48px;min-height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#c8d4e2;font-size:17px;cursor:pointer}
+  #globeCredit{text-align:center;color:#66788c;font-size:11px;margin-top:10px}
+  #globeCredit a{color:#8fa3ba}
   #picker .foot{text-align:center;color:#66788c;font-size:12px;margin-top:22px;line-height:1.6}
 
   /* ---------- Walk view ---------- */
@@ -160,6 +188,9 @@
     #picker h1{font-size:56px}
     #picker .sub{font-size:16px;margin-bottom:30px}
     #mapView{max-width:1040px}
+    #globeView{max-width:1040px}
+    #globeStage{height:min(68dvh,640px)}
+    #globeCard img{width:160px;height:110px}
     .map-pin .lbl{font-size:15px}
     /* List view becomes a grid. The toggle sets inline display:block,
        so match that state to lay the cards out in columns. */
@@ -216,6 +247,7 @@
     #picker{padding-left:max(56px,env(safe-area-inset-left));padding-right:max(56px,env(safe-area-inset-right))}
     #picker h1{font-size:64px}
     #mapView{max-width:1180px}
+    #globeView{max-width:1180px}
     #cityList[style*="block"]{grid-template-columns:repeat(3,1fr);gap:20px;max-width:1180px}
     .hud-top{padding-left:max(40px,env(safe-area-inset-left));padding-right:max(40px,env(safe-area-inset-right))}
     .hud-top .stop{font-size:32px}
@@ -229,6 +261,7 @@
   }
   @media (min-width:1600px){
     #mapView{max-width:1320px}
+    #globeView{max-width:1320px}
     #cityList[style*="block"]{max-width:1320px}
     #fact{width:560px;max-width:560px}
   }
@@ -241,8 +274,20 @@
     <div class="kicker">A walking tour</div>
     <h1>Atlas Explorer</h1>
     <div class="sub">Stand in real streets. Look around. Learn what you are seeing.</div>
-    <div class="picker-toggle"><button id="togMap" class="on" aria-pressed="true">Map</button><button id="togList" aria-pressed="false">List</button></div>
-    <div id="mapView">
+    <div class="picker-toggle"><button id="togGlobe" class="on" aria-pressed="true">Globe</button><button id="togMap" aria-pressed="false">Map</button><button id="togList" aria-pressed="false">List</button></div>
+    <div id="globeView">
+      <div id="globeStage" aria-label="Interactive globe. Drag to spin, pinch or scroll to zoom, tap a gold pin to choose a place.">
+        <canvas id="globeCanvas"></canvas>
+        <div id="globePins"></div>
+        <div id="globeHint">Drag to spin &middot; pinch to zoom &middot; tap a pin</div>
+      </div>
+      <div id="globeCard">
+        <div class="gc-row"><img id="globeCardImg" alt=""><div><div class="gc-country" id="globeCardCountry"></div><div class="gc-name" id="globeCardName"></div><div class="gc-line" id="globeCardLine"></div><div class="gc-stops" id="globeCardStops"></div></div></div>
+        <div class="gc-actions"><button id="globeEnter">Enter</button><button id="globeClose" aria-label="Close place card">&times;</button></div>
+      </div>
+      <div id="globeCredit">Earth texture: <a href="https://commons.wikimedia.org/wiki/File:Land_ocean_ice_cloud_hires.jpg">NASA Blue Marble</a>, public domain, via Wikimedia Commons.</div>
+    </div>
+    <div id="mapView" style="display:none">
       <div class="map-frame" id="worldMap"><img class="map-img" alt="" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/BlankMap-World-Equirectangular.svg/1280px-BlankMap-World-Equirectangular.svg.png"></div>
       <div class="map-frame inset" id="europeMap"><img class="map-img" alt="" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/BlankMap-World-Equirectangular.svg/1920px-BlankMap-World-Equirectangular.svg.png"><div class="map-cap">Europe</div></div>
     </div>
@@ -13785,17 +13830,296 @@ CITIES.forEach(function(c){
   if (inEurope) europeMapEl.appendChild(mapPin(c, (c.lon + 14) / 48 * 100, (64 - c.lat) / 30 * 100, true, !!FLIP[c.id]));
 });
 var mapViewEl = document.getElementById("mapView");
-var togMap = document.getElementById("togMap"), togList = document.getElementById("togList");
-togMap.addEventListener("click", function(){
-  mapViewEl.style.display = "block"; cityListEl.style.display = "none";
-  togMap.classList.add("on"); togList.classList.remove("on");
-  togMap.setAttribute("aria-pressed", "true"); togList.setAttribute("aria-pressed", "false");
-});
-togList.addEventListener("click", function(){
-  mapViewEl.style.display = "none"; cityListEl.style.display = "block";
-  togList.classList.add("on"); togMap.classList.remove("on");
-  togList.setAttribute("aria-pressed", "true"); togMap.setAttribute("aria-pressed", "false");
-});
+var globeViewEl = document.getElementById("globeView");
+var togGlobe = document.getElementById("togGlobe"), togMap = document.getElementById("togMap"), togList = document.getElementById("togList");
+function setPickerView(v){
+  globeViewEl.style.display = v === "globe" ? "block" : "none";
+  mapViewEl.style.display = v === "map" ? "block" : "none";
+  cityListEl.style.display = v === "list" ? "block" : "none";
+  [["globe", togGlobe], ["map", togMap], ["list", togList]].forEach(function(pair){
+    pair[1].classList.toggle("on", pair[0] === v);
+    pair[1].setAttribute("aria-pressed", pair[0] === v ? "true" : "false");
+  });
+  if (v === "globe") Globe.start(); else Globe.stop();
+}
+togGlobe.addEventListener("click", function(){ setPickerView("globe"); });
+togMap.addEventListener("click", function(){ setPickerView("map"); });
+togList.addEventListener("click", function(){ setPickerView("list"); });
+
+/* ---------- Globe picker: real Earth texture, drag / pinch / tap a pin ---------- */
+var Globe = (function(){
+  var stage = document.getElementById("globeStage");
+  var canvas = document.getElementById("globeCanvas");
+  var pinsEl2 = document.getElementById("globePins");
+  var card = document.getElementById("globeCard");
+  var TEX = "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Land_ocean_ice_cloud_hires.jpg/1920px-Land_ocean_ice_cloud_hires.jpg";
+  var rotY = -15 * Math.PI / 180, rotX = 24 * Math.PI / 180; /* open on Europe/Africa */
+  var zoom = 1, velY = 0, velX = 0, dragging = false, interacted = false;
+  var selected = null, running = false, raf = 0, lastT = 0;
+  var gl2 = null, prog2 = null, uni = {}, texReady = false, indexCount = 0, glFailed = false;
+  var pinBtns = [];
+  var reduced = false;
+  try { reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch(e){}
+
+  CITIES.forEach(function(c){
+    if (c.lat === undefined || c.lon === undefined) return; /* personal places: List only */
+    var b = document.createElement("button");
+    b.className = "globe-pin" + (CW_VISITED[c.id] ? " visited" : "");
+    b.type = "button";
+    b.setAttribute("aria-label", c.name + ", " + c.country);
+    b.innerHTML = '<span class="dot"></span><span class="lbl"></span>';
+    b.querySelector(".lbl").textContent = c.name;
+    b.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      if (ev.detail > 0) return; /* pointer taps handled by stage tap hit-test */
+      if (selected === c && !c.soon){ enterCity(c); return; }
+      select(c);
+    });
+    pinsEl2.appendChild(b);
+    pinBtns.push({ c: c, el: b });
+  });
+
+  function select(c){
+    selected = c;
+    pinBtns.forEach(function(p){ p.el.classList.toggle("sel", p.c === c); });
+    var cover = c.cover || (c.stops && c.stops[0] && c.stops[0].img);
+    var img = document.getElementById("globeCardImg");
+    if (cover){ img.src = cover; img.style.display = "block"; } else img.style.display = "none";
+    document.getElementById("globeCardCountry").textContent = c.country || "";
+    document.getElementById("globeCardName").textContent = c.name;
+    document.getElementById("globeCardLine").textContent = c.line || "";
+    document.getElementById("globeCardStops").textContent = c.soon ? "Coming next" :
+      (c.stops ? c.stops.length + (c.gallery ? " views · Gallery, no 360 available" : " stops to walk") : "") +
+      (CW_VISITED[c.id] ? " · Walked" : "");
+    var enter = document.getElementById("globeEnter");
+    enter.textContent = c.soon ? "Coming next" : (c.gallery ? "View " + c.name : "Walk " + c.name);
+    enter.disabled = !!c.soon;
+    card.style.display = "block";
+  }
+  document.getElementById("globeEnter").addEventListener("click", function(){
+    if (selected && !selected.soon) enterCity(selected);
+  });
+  document.getElementById("globeClose").addEventListener("click", function(){
+    selected = null; card.style.display = "none";
+    pinBtns.forEach(function(p){ p.el.classList.remove("sel"); });
+  });
+
+  function initGL2(){
+    if (gl2 || glFailed) return;
+    try {
+      gl2 = canvas.getContext("webgl", { antialias: true, alpha: true }) || canvas.getContext("experimental-webgl");
+      if (!gl2) throw new Error("no webgl");
+      var vs = [
+        "attribute vec3 p; attribute vec2 uv; varying vec2 vUv; varying vec3 vN;",
+        "uniform float rotY; uniform float rotX; uniform vec2 scale;",
+        "void main(){ vUv = uv;",
+        "  float cy = cos(rotY), sy = sin(rotY);",
+        "  vec3 q = vec3(cy*p.x + sy*p.z, p.y, -sy*p.x + cy*p.z);",
+        "  float cx = cos(rotX), sx = sin(rotX);",
+        "  q = vec3(q.x, cx*q.y - sx*q.z, sx*q.y + cx*q.z);",
+        "  vN = q;",
+        "  gl_Position = vec4(q.x*scale.x, q.y*scale.y, -q.z*0.5, 1.0); }"
+      ].join("\n");
+      var fs = [
+        "precision highp float; varying vec2 vUv; varying vec3 vN;",
+        "uniform sampler2D tex; uniform float useTex;",
+        "void main(){",
+        "  vec3 base = useTex > 0.5 ? texture2D(tex, vUv).rgb : vec3(0.10,0.22,0.38);",
+        "  vec3 L = normalize(vec3(-0.45, 0.55, 0.75));",
+        "  float dif = 0.72 + 0.38 * max(dot(normalize(vN), L), 0.0);",
+        "  float rim = pow(1.0 - max(vN.z, 0.0), 2.6);",
+        "  vec3 col = base * dif + vec3(0.30,0.52,0.85) * rim * 0.55;",
+        "  gl_FragColor = vec4(col, 1.0); }"
+      ].join("\n");
+      function sh(type, src){ var o = gl2.createShader(type); gl2.shaderSource(o, src); gl2.compileShader(o);
+        if (!gl2.getShaderParameter(o, gl2.COMPILE_STATUS)) throw new Error(gl2.getShaderInfoLog(o)); return o; }
+      prog2 = gl2.createProgram();
+      gl2.attachShader(prog2, sh(gl2.VERTEX_SHADER, vs));
+      gl2.attachShader(prog2, sh(gl2.FRAGMENT_SHADER, fs));
+      gl2.linkProgram(prog2); gl2.useProgram(prog2);
+      ["rotY","rotX","scale","tex","useTex"].forEach(function(n){ uni[n] = gl2.getUniformLocation(prog2, n); });
+      /* sphere mesh */
+      var LAT = 64, LON = 96, pos = [], uvs = [], idx = [];
+      for (var i = 0; i <= LAT; i++){
+        var lat = 90 - i / LAT * 180, phi = lat * Math.PI / 180;
+        for (var k = 0; k <= LON; k++){
+          var lon = -180 + k / LON * 360, lam = lon * Math.PI / 180;
+          pos.push(Math.cos(phi) * Math.sin(lam), Math.sin(phi), Math.cos(phi) * Math.cos(lam));
+          uvs.push(k / LON, i / LAT);
+        }
+      }
+      for (var a = 0; a < LAT; a++) for (var b2 = 0; b2 < LON; b2++){
+        var r0 = a * (LON + 1) + b2, r1 = r0 + LON + 1;
+        idx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1);
+      }
+      indexCount = idx.length;
+      function buf(data, name, size){
+        var bb = gl2.createBuffer();
+        gl2.bindBuffer(gl2.ARRAY_BUFFER, bb);
+        gl2.bufferData(gl2.ARRAY_BUFFER, new Float32Array(data), gl2.STATIC_DRAW);
+        var loc = gl2.getAttribLocation(prog2, name);
+        gl2.enableVertexAttribArray(loc);
+        gl2.vertexAttribPointer(loc, size, gl2.FLOAT, false, 0, 0);
+      }
+      buf(pos, "p", 3); buf(uvs, "uv", 2);
+      var ib = gl2.createBuffer();
+      gl2.bindBuffer(gl2.ELEMENT_ARRAY_BUFFER, ib);
+      gl2.bufferData(gl2.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl2.STATIC_DRAW);
+      gl2.enable(gl2.DEPTH_TEST);
+      var tx = gl2.createTexture();
+      gl2.bindTexture(gl2.TEXTURE_2D, tx);
+      gl2.texParameteri(gl2.TEXTURE_2D, gl2.TEXTURE_WRAP_S, gl2.CLAMP_TO_EDGE);
+      gl2.texParameteri(gl2.TEXTURE_2D, gl2.TEXTURE_WRAP_T, gl2.CLAMP_TO_EDGE);
+      gl2.texParameteri(gl2.TEXTURE_2D, gl2.TEXTURE_MIN_FILTER, gl2.LINEAR);
+      gl2.texParameteri(gl2.TEXTURE_2D, gl2.TEXTURE_MAG_FILTER, gl2.LINEAR);
+      gl2.texImage2D(gl2.TEXTURE_2D, 0, gl2.RGBA, 1, 1, 0, gl2.RGBA, gl2.UNSIGNED_BYTE, new Uint8Array([26,56,97,255]));
+      var img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = function(){
+        try {
+          gl2.bindTexture(gl2.TEXTURE_2D, tx);
+          gl2.pixelStorei(gl2.UNPACK_FLIP_Y_WEBGL, false);
+          gl2.texImage2D(gl2.TEXTURE_2D, 0, gl2.RGB, gl2.RGB, gl2.UNSIGNED_BYTE, img);
+          texReady = true;
+        } catch(e){}
+      };
+      img.src = TEX;
+    } catch(e){ glFailed = true; }
+  }
+
+  function project(c, w, h){
+    var phi = c.lat * Math.PI / 180, lam = c.lon * Math.PI / 180;
+    var x = Math.cos(phi) * Math.sin(lam), y = Math.sin(phi), z = Math.cos(phi) * Math.cos(lam);
+    var cy = Math.cos(rotY), sy = Math.sin(rotY);
+    var x1 = cy * x + sy * z, z1 = -sy * x + cy * z;
+    var cx = Math.cos(rotX), sx = Math.sin(rotX);
+    var y2 = cx * y - sx * z1, z2 = sx * y + cx * z1;
+    var R = Math.min(w, h) * 0.42 * zoom;
+    return { x: w / 2 + x1 * R, y: h / 2 - y2 * R, z: z2, R: R };
+  }
+
+  function draw(){
+    var w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)){
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    var R = Math.min(w, h) * 0.42 * zoom;
+    if (gl2 && prog2){
+      gl2.viewport(0, 0, canvas.width, canvas.height);
+      gl2.clearColor(0, 0, 0, 0);
+      gl2.clear(gl2.COLOR_BUFFER_BIT | gl2.DEPTH_BUFFER_BIT);
+      gl2.uniform1f(uni.rotY, rotY);
+      gl2.uniform1f(uni.rotX, rotX);
+      gl2.uniform2f(uni.scale, R / (w / 2), R / (h / 2));
+      gl2.uniform1i(uni.tex, 0);
+      gl2.uniform1f(uni.useTex, texReady ? 1 : 0);
+      gl2.drawElements(gl2.TRIANGLES, indexCount, gl2.UNSIGNED_SHORT, 0);
+    }
+    stage.classList.toggle("zoomed", zoom > 1.55);
+    pinBtns.forEach(function(p){
+      var q = project(p.c, w, h);
+      if (q.z <= 0.06){ p.el.style.display = "none"; return; }
+      p.el.style.display = "block";
+      p.el.style.left = q.x + "px";
+      p.el.style.top = q.y + "px";
+      p.el.style.opacity = Math.min(1, 0.35 + q.z * 1.4);
+      p.el.style.zIndex = 3 + Math.round(q.z * 10);
+    });
+  }
+
+  function frame(t){
+    if (!running) return;
+    var dt = Math.min(50, t - lastT || 16); lastT = t;
+    if (!dragging){
+      if (!interacted && !reduced) rotY -= 0.000025 * dt; /* slow drift until first touch */
+      rotY += velY * dt; rotX += velX * dt;
+      var decay = Math.pow(0.94, dt / 16); velY *= decay; velX *= decay;
+      rotX = Math.max(-1.25, Math.min(1.25, rotX));
+    }
+    draw();
+    raf = requestAnimationFrame(frame);
+  }
+
+  /* pointer: drag rotate with inertia, pinch zoom, wheel zoom */
+  var pointers = {}, pinchDist = 0, dragMoved = 0, lastX = 0, lastY = 0;
+  stage.addEventListener("pointerdown", function(ev){
+    pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+    dragging = true; interacted = true; dragMoved = 0;
+    lastX = ev.clientX; lastY = ev.clientY; velY = 0; velX = 0;
+    var ids = Object.keys(pointers);
+    if (ids.length === 2){
+      var a = pointers[ids[0]], b = pointers[ids[1]];
+      pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+    try { stage.setPointerCapture(ev.pointerId); } catch(e){}
+  });
+  stage.addEventListener("pointermove", function(ev){
+    if (!pointers[ev.pointerId]) return;
+    pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+    var ids = Object.keys(pointers);
+    if (ids.length === 2){
+      var a = pointers[ids[0]], b = pointers[ids[1]];
+      var d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist > 0) zoom = Math.max(1, Math.min(3.2, zoom * d / pinchDist));
+      pinchDist = d; dragMoved += 4;
+      return;
+    }
+    var dx = ev.clientX - lastX, dy = ev.clientY - lastY;
+    lastX = ev.clientX; lastY = ev.clientY;
+    dragMoved += Math.abs(dx) + Math.abs(dy);
+    var k = 0.0052 / Math.sqrt(zoom);
+    rotY += dx * k; rotX += dy * k;
+    rotX = Math.max(-1.25, Math.min(1.25, rotX));
+    var nowMs = performance.now(), dtMs = Math.max(8, nowMs - (stage._lastMoveMs || nowMs)); stage._lastMoveMs = nowMs;
+    velY = Math.max(-0.004, Math.min(0.004, dx * k / dtMs));
+    velX = Math.max(-0.004, Math.min(0.004, dy * k / dtMs));
+  });
+  function endPointer(ev){
+    if (ev.type === "pointerup" && dragMoved <= 8 && Object.keys(pointers).length === 1){
+      var r = stage.getBoundingClientRect();
+      var tx = ev.clientX - r.left, ty = ev.clientY - r.top, best = null, bestD = 30;
+      pinBtns.forEach(function(p){
+        if (p.el.style.display === "none") return;
+        var d = Math.hypot(parseFloat(p.el.style.left) - tx, parseFloat(p.el.style.top) - ty);
+        if (d < bestD){ bestD = d; best = p.c; }
+      });
+      if (best){
+        velY = 0; velX = 0;
+        if (selected === best && !best.soon) enterCity(best); else select(best);
+      }
+    }
+    delete pointers[ev.pointerId];
+    if (!Object.keys(pointers).length) dragging = false;
+    setTimeout(function(){ dragMoved = 0; }, 60);
+  }
+  stage.addEventListener("pointerup", endPointer);
+  stage.addEventListener("pointercancel", endPointer);
+  stage.addEventListener("wheel", function(ev){
+    ev.preventDefault(); interacted = true;
+    zoom = Math.max(1, Math.min(3.2, zoom * (ev.deltaY < 0 ? 1.12 : 0.89)));
+  }, { passive: false });
+  stage.addEventListener("dblclick", function(){
+    interacted = true;
+    zoom = zoom > 1.6 ? 1 : 2.2;
+  });
+
+  return {
+    start: function(){
+      initGL2();
+      if (running) return;
+      running = true; lastT = 0;
+      raf = requestAnimationFrame(frame);
+    },
+    stop: function(){ running = false; cancelAnimationFrame(raf); },
+    state: function(){ return { rotY: rotY, rotX: rotX, zoom: zoom, tex: texReady,
+      pins: pinBtns.filter(function(p){ return p.el.style.display !== "none"; }).length,
+      total: pinBtns.length, selected: selected ? selected.id : null }; }
+  };
+})();
+window.cwGlobe = Globe;
+Globe.start();
 
 /* ---------- WebGL panorama renderer ---------- */
 var canvas = document.getElementById("gl");
@@ -13967,6 +14291,7 @@ function adjacentCity(dir){
   return null;
 }
 function enterCity(c, startIdx){
+  if (window.cwGlobe) Globe.stop();
   city = c; stopIdx = startIdx || 0;
   pickerEl.style.display = "none";
   walkEl.style.display = "block";
@@ -13991,6 +14316,7 @@ function exitCity(){
   showLoading(false);
   walkEl.style.display = "none";
   pickerEl.style.display = "block";
+  if (globeViewEl.style.display !== "none") Globe.start();
   document.getElementById("galleryImg").style.display = "none";
   document.getElementById("galleryCredit").style.display = "none";
   document.getElementById("galleryFacts").style.display = "none";
