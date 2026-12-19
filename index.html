@@ -85,6 +85,9 @@
   #globeEnter:active{background:rgba(216,169,78,.45)}
   #globeClose{min-width:48px;min-height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#c8d4e2;font-size:17px;cursor:pointer}
   #globeCredit{text-align:center;color:#66788c;font-size:11px;margin-top:10px}
+  /* Globe dive: picker rides above the walk while it fades/scales away */
+  #picker.dive-overlay{z-index:20;will-change:opacity,transform}
+  #picker.dive-overlay #globeHint{color:#f2e7cf;border-color:rgba(216,169,78,.6)}
   #globeCredit a{color:#8fa3ba}
   #picker .foot{text-align:center;color:#66788c;font-size:12px;margin-top:22px;line-height:1.6}
 
@@ -113,7 +116,7 @@
   .pin::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid rgba(233,200,126,.35)}
 
   /* Fact card */
-  #fact{position:absolute;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:rgba(12,17,25,.94);border:1px solid rgba(216,169,78,.4);border-radius:16px;padding:16px 18px 14px;z-index:8;display:none;backdrop-filter:blur(10px);max-height:min(74dvh,640px,calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+  #fact{position:absolute;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:rgba(12,17,25,.94);border:1px solid rgba(216,169,78,.4);border-radius:16px;padding:16px 18px 14px;z-index:10;display:none;backdrop-filter:blur(10px);max-height:min(74dvh,640px,calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
   #fact h3{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:20px;color:#f3d894;margin-bottom:4px;padding-right:28px}
   #fact p{font-size:14.5px;line-height:1.6;color:#dde6f0;margin-top:10px}
   #fact .close{position:absolute;top:2px;right:2px;width:44px;height:44px;background:none;border:none;color:#9fb0c0;font-size:20px;cursor:pointer;padding:0;z-index:2}
@@ -148,7 +151,7 @@
   #addForm .row button{flex:1;padding:12px;border-radius:12px;border:1px solid rgba(216,169,78,.6);background:rgba(216,169,78,.16);color:#e9c87e;font-size:14px;cursor:pointer}
   #addForm .row button[disabled]{opacity:.45;cursor:default}
   #addForm .row button.ghost{background:transparent;border-color:rgba(255,255,255,.25);color:#c8d4e2}
-  #listenBtn{position:absolute;top:calc(116px + env(safe-area-inset-top));right:14px;z-index:9;display:none}
+  #listenBtn{position:absolute;top:calc(116px + env(safe-area-inset-top));right:14px;z-index:9;display:none;max-width:min(64vw,340px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #listenBtn.on{background:rgba(216,169,78,.85);color:#14100a;border-color:rgba(255,255,255,.5)}
   #compass{position:absolute;top:calc(64px + env(safe-area-inset-top));right:14px;z-index:8;width:44px;height:44px;border-radius:50%;background:rgba(7,10,16,.55);border:1px solid rgba(255,255,255,.22);color:#e9c87e;font-size:11px;display:flex;align-items:center;justify-content:center;pointer-events:none}
   .city-card .visited{position:absolute;top:10px;left:10px;z-index:2;background:rgba(7,10,16,.65);color:#9fd8a8;border:1px solid rgba(159,216,168,.5);border-radius:999px;padding:3px 9px;font-size:11px;letter-spacing:.05em}
@@ -211,6 +214,7 @@
     .walk-btn{flex:0 1 340px;padding:15px 14px;font-size:15px}
     .dots{flex:none;padding:0 10px}
     #compass{top:calc(96px + env(safe-area-inset-top));right:max(28px,env(safe-area-inset-right));width:52px;height:52px;font-size:12px}
+    #listenBtn{top:calc(160px + env(safe-area-inset-top));right:max(28px,env(safe-area-inset-right))}
     .pin:hover{background:rgba(216,169,78,.45);color:#fff}
 
     /* Timeline + chip centered at a readable width */
@@ -13856,6 +13860,7 @@ var Globe = (function(){
   var rotY = -15 * Math.PI / 180, rotX = 24 * Math.PI / 180; /* open on Europe/Africa */
   var zoom = 1, velY = 0, velX = 0, dragging = false, interacted = false;
   var selected = null, running = false, raf = 0, lastT = 0;
+  var diving = false, diveProgress = 0;
   var gl2 = null, prog2 = null, uni = {}, texReady = false, indexCount = 0, glFailed = false;
   var pinBtns = [];
   var reduced = false;
@@ -13872,7 +13877,7 @@ var Globe = (function(){
     b.addEventListener("click", function(ev){
       ev.stopPropagation();
       if (ev.detail > 0) return; /* pointer taps handled by stage tap hit-test */
-      if (selected === c && !c.soon){ enterCity(c); return; }
+      if (selected === c && !c.soon){ diveTo(c); return; }
       select(c);
     });
     pinsEl2.appendChild(b);
@@ -13880,6 +13885,7 @@ var Globe = (function(){
   });
 
   function select(c){
+    if (diving) return;
     selected = c;
     pinBtns.forEach(function(p){ p.el.classList.toggle("sel", p.c === c); });
     var cover = c.cover || (c.stops && c.stops[0] && c.stops[0].img);
@@ -13897,12 +13903,107 @@ var Globe = (function(){
     card.style.display = "block";
   }
   document.getElementById("globeEnter").addEventListener("click", function(){
-    if (selected && !selected.soon) enterCity(selected);
+    if (selected && !selected.soon) diveTo(selected);
   });
   document.getElementById("globeClose").addEventListener("click", function(){
     selected = null; card.style.display = "none";
     pinBtns.forEach(function(p){ p.el.classList.remove("sel"); });
   });
+
+
+  /* ---------- Globe dive: orbit to the pin, zoom in, fade into the street ----------
+     ~1.7s continuous move. Reduced motion enters instantly. Any tap skips. */
+  function diveTo(c){
+    if (diving || !c || c.soon) return;
+    var reduceNow = reduced;
+    try { reduceNow = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch(e){}
+    if (reduceNow){ enterCity(c); return; }
+    diving = true; diveProgress = 0; interacted = true;
+    velY = 0; velX = 0; dragging = false; pointers = {};
+    var hint = document.getElementById("globeHint");
+    var hintWas = hint.textContent;
+    hint.textContent = "Diving to " + c.name + " · tap to skip";
+    /* Warm the first panorama during the dive so the street is there on reveal. */
+    try {
+      if (c.stops && c.stops[0] && c.stops[0].img){
+        if (c.gallery){ var pre = new Image(); pre.src = c.stops[0].img; }
+        else if (typeof loadImage === "function") loadImage(c.stops[0].img).catch(function(){});
+      }
+    } catch(e){}
+    var startRotY = rotY, startRotX = rotX, startZoom = zoom;
+    var targetRotY = -c.lon * Math.PI / 180;
+    while (targetRotY - startRotY > Math.PI) targetRotY -= Math.PI * 2;
+    while (targetRotY - startRotY < -Math.PI) targetRotY += Math.PI * 2;
+    var targetRotX = Math.max(-1.25, Math.min(1.25, c.lat * Math.PI / 180));
+    var targetZoom = 6.5;
+    var DUR = 1700, REVEAL = 0.60, entered = false, finished = false, t0 = null;
+    var stageRect = stage.getBoundingClientRect();
+    pickerEl.style.transformOrigin = (stageRect.left + stageRect.width / 2) + "px " +
+      (stageRect.top + stageRect.height / 2 + (pickerEl.scrollTop || 0)) + "px";
+    function enterUnderOverlay(){
+      if (entered) return; entered = true;
+      enterCity(c);
+      /* Bring the picker back on top of the walk; it fades/scales away
+         while the globe keeps zooming, so orbit hands off to street. */
+      pickerEl.style.display = "block";
+      pickerEl.classList.add("dive-overlay");
+      Globe.start();
+    }
+    function finish(){
+      if (finished) return; finished = true;
+      document.removeEventListener("pointerdown", onSkip, true);
+      document.removeEventListener("keydown", onSkipKey, true);
+      if (!entered) enterCity(c);
+      pickerEl.classList.remove("dive-overlay");
+      pickerEl.style.display = "none";
+      pickerEl.style.opacity = ""; pickerEl.style.transform = ""; pickerEl.style.transformOrigin = "";
+      hint.textContent = hintWas;
+      diving = false; diveProgress = 1;
+      Globe.stop();
+      /* Leave the globe framed on this city at a sane zoom for the return. */
+      zoom = 1.15; rotY = targetRotY; rotX = targetRotX; velY = 0; velX = 0;
+    }
+    function onSkip(ev){
+      if (!diving) return;
+      ev.preventDefault(); ev.stopPropagation();
+      finish();
+    }
+    function onSkipKey(ev){
+      if (!diving) return;
+      if (ev.key === "Escape" || ev.key === "Enter" || ev.key === " "){
+        ev.preventDefault(); ev.stopPropagation(); finish();
+      }
+    }
+    /* The tap that pressed Enter already happened; the next tap skips.
+       Defer arming one tick so that same gesture cannot self-skip. */
+    setTimeout(function(){
+      if (!diving || finished) return;
+      document.addEventListener("pointerdown", onSkip, true);
+      document.addEventListener("keydown", onSkipKey, true);
+    }, 60);
+    function step(t){
+      if (finished) return;
+      if (t0 === null) t0 = t;
+      var p = Math.min(1, (t - t0) / DUR);
+      diveProgress = p;
+      var rotP = Math.min(1, p / 0.72);
+      var rotE = rotP < 0.5 ? 4 * rotP * rotP * rotP : 1 - Math.pow(-2 * rotP + 2, 3) / 2;
+      rotY = startRotY + (targetRotY - startRotY) * rotE;
+      rotX = startRotX + (targetRotX - startRotX) * rotE;
+      var zoomE = p * p * (3 - 2 * p); /* smoothstep: slow start, fast middle, settle */
+      zoom = startZoom * Math.exp(Math.log(targetZoom / startZoom) * zoomE);
+      if (p >= REVEAL){
+        enterUnderOverlay();
+        var f = Math.min(1, (p - REVEAL) / (1 - REVEAL));
+        var fe = f * f * (3 - 2 * f);
+        pickerEl.style.opacity = String(1 - fe);
+        pickerEl.style.transform = "scale(" + (1 + 0.055 * fe).toFixed(4) + ")";
+      }
+      if (p >= 1){ finish(); return; }
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
 
   function initGL2(){
     if (gl2 || glFailed) return;
@@ -14032,7 +14133,7 @@ var Globe = (function(){
   function frame(t){
     if (!running) return;
     var dt = Math.min(50, t - lastT || 16); lastT = t;
-    if (!dragging){
+    if (!dragging && !diving){
       if (!interacted && !reduced) rotY -= 0.000025 * dt; /* slow drift until first touch */
       rotY += velY * dt; rotX += velX * dt;
       var decay = Math.pow(0.94, dt / 16); velY *= decay; velX *= decay;
@@ -14045,6 +14146,7 @@ var Globe = (function(){
   /* pointer: drag rotate with inertia, pinch zoom, wheel zoom */
   var pointers = {}, pinchDist = 0, dragMoved = 0, lastX = 0, lastY = 0;
   stage.addEventListener("pointerdown", function(ev){
+    if (diving) return;
     pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
     dragging = true; interacted = true; dragMoved = 0;
     lastX = ev.clientX; lastY = ev.clientY; velY = 0; velX = 0;
@@ -14077,6 +14179,7 @@ var Globe = (function(){
     velX = Math.max(-0.004, Math.min(0.004, dy * k / dtMs));
   });
   function endPointer(ev){
+    if (diving){ delete pointers[ev.pointerId]; return; }
     if (ev.type === "pointerup" && dragMoved <= 8 && Object.keys(pointers).length === 1){
       var r = stage.getBoundingClientRect();
       var tx = ev.clientX - r.left, ty = ev.clientY - r.top, best = null, bestD = 30;
@@ -14087,7 +14190,7 @@ var Globe = (function(){
       });
       if (best){
         velY = 0; velX = 0;
-        if (selected === best && !best.soon) enterCity(best); else select(best);
+        if (selected === best && !best.soon) diveTo(best); else select(best);
       }
     }
     delete pointers[ev.pointerId];
@@ -14097,10 +14200,11 @@ var Globe = (function(){
   stage.addEventListener("pointerup", endPointer);
   stage.addEventListener("pointercancel", endPointer);
   stage.addEventListener("wheel", function(ev){
-    ev.preventDefault(); interacted = true;
+    ev.preventDefault(); if (diving) return; interacted = true;
     zoom = Math.max(1, Math.min(3.2, zoom * (ev.deltaY < 0 ? 1.12 : 0.89)));
   }, { passive: false });
   stage.addEventListener("dblclick", function(){
+    if (diving) return;
     interacted = true;
     zoom = zoom > 1.6 ? 1 : 2.2;
   });
@@ -14114,6 +14218,7 @@ var Globe = (function(){
     },
     stop: function(){ running = false; cancelAnimationFrame(raf); },
     state: function(){ return { rotY: rotY, rotX: rotX, zoom: zoom, tex: texReady,
+      diving: diving, diveProgress: diveProgress,
       pins: pinBtns.filter(function(p){ return p.el.style.display !== "none"; }).length,
       total: pinBtns.length, selected: selected ? selected.id : null }; }
   };
@@ -14421,11 +14526,11 @@ function showFact(f, opener){
   factReturnFocus = opener || document.activeElement;
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   document.getElementById("factTitle").textContent = f.title;
-  var oldListen = document.getElementById("listenBtn");
+  var oldListen = document.getElementById("narrateBtn");
   if (oldListen) oldListen.remove();
   if ("speechSynthesis" in window){
     var lb = document.createElement("button");
-    lb.id = "listenBtn"; lb.className = "past-btn"; lb.textContent = "▶ Hear this fact read aloud";
+    lb.id = "narrateBtn"; lb.className = "past-btn"; lb.textContent = "▶ Hear this fact read aloud";
     lb.setAttribute("aria-label", "Hear this fact read aloud");
     var speaking = false;
     lb.addEventListener("click", function(){
@@ -14664,37 +14769,113 @@ nextBtn.addEventListener("click", function(){
 });
 
 
-/* ---------- Listen here: real field recordings, prototype 3 stops ---------- */
+/* ---------- Listen here: real field recordings that follow the walk ----------
+   Toggle on at a recorded stop (Paris / Venice / Kyoto) and the sound
+   stays with you stop to stop until you switch it off or leave via
+   Cities. Stops without their own recording keep the city's recording
+   at lower gain, labelled with where it was actually recorded; walking
+   into a city with a different recording crossfades between the two. */
 var ListenHere = (function(){
   var TRACKS = {
     "paris|Notre-Dame Parvis": {
+      city: "paris", cityName: "Paris", place: "Notre-Dame Parvis",
       src: "listen-paris-notredame.mp3",
       credit: 'Real field recording in front of Notre-Dame, tourists on the parvis, recorded 2 Jan 2019 by <a href="https://archive.org/details/aporee_42440_48402">Vincent Duseigne</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, via Radio Aporee. Excerpt trimmed and level-matched.'
     },
     "venice|San Giuseppe Bridge": {
+      city: "venice", cityName: "Venice", place: "San Giuseppe Bridge",
       src: "listen-venice-canal.mp3",
       credit: 'Real field recording at a waterside cafe in Venice, boats and people passing, recorded Oct 2011 by <a href="https://freesound.org/people/aarom/sounds/132986/">aarom</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>, via Freesound. Excerpt trimmed and level-matched.'
     },
     "kyoto|Kennin-ji Garden Corridor": {
+      city: "kyoto", cityName: "Kyoto", place: "Kennin-ji Garden Corridor",
       src: "listen-kyoto-temple.mp3",
       credit: 'Real field recording at a small temple near the Philosopher\u2019s Road, Kyoto, recorded 22 May 2018 by <a href="https://freesound.org/people/LG/sounds/462733/">LG</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched.'
     }
   };
+  var QUIET = 0.38; /* gain when the recording is not from this exact stop */
   var btn = document.getElementById("listenBtn");
-  var actx = null, master = null, panner = null, buffer = null, sources = [], timer = null, playing = false, baseYaw = 0, current = null;
-  function key(){ return (typeof city !== "undefined" && city) ? city.id + "|" + city.stops[stopIdx].name : ""; }
-  function creditFor(cid, name){ var t = TRACKS[cid + "|" + name]; return t ? t.credit : ""; }
-  function refresh(){
-    current = TRACKS[key()] || null;
-    btn.style.display = current ? "block" : "none";
-    if (!current && playing) stop();
-    btn.innerHTML = playing ? "&#9632; Listening" : "&#9654; Listen here";
-    btn.classList.toggle("on", playing);
-    btn.setAttribute("aria-pressed", playing ? "true" : "false");
+  var actx = null, master = null, panner = null;
+  var enabled = false, loading = false, pendingSrc = null, seq = 0;
+  var deck = null;          /* {track, gainNode, sources, timer, targetGain, exact, carried} */
+  var fadingDecks = [];     /* decks crossfading out */
+  var buffers = {}, bufferPromises = {};
+  var baseYaw = 0, errorUntil = 0;
+
+  function cityTrack(cid){
+    for (var k in TRACKS) if (TRACKS[k].city === cid) return TRACKS[k];
+    return null;
   }
-  function schedule(){
-    if (!playing || !buffer) return;
-    var dur = buffer.duration, xf = 2, t0 = actx.currentTime + 0.05;
+  /* What should be sounding at the current stop, if anything. */
+  function desired(){
+    if (typeof city === "undefined" || !city || !city.stops || !city.stops[stopIdx]) return null;
+    var exact = TRACKS[city.id + "|" + city.stops[stopIdx].name];
+    if (exact) return { track: exact, exact: true, carried: false, gain: 1 };
+    var near = cityTrack(city.id);
+    if (near) return { track: near, exact: false, carried: false, gain: QUIET };
+    if (enabled && deck) return { track: deck.track, exact: false, carried: true, gain: QUIET };
+    return null;
+  }
+  function creditFor(cid, name){
+    var exact = TRACKS[cid + "|" + name];
+    if (exact) return exact.credit;
+    var near = cityTrack(cid);
+    if (near) return "Recording from " + near.place + " in this city, played quieter at this stop: " + near.credit;
+    if (enabled && deck && typeof city !== "undefined" && city && cid === city.id)
+      return "Carried over from " + deck.track.place + ", " + deck.track.cityName + ", played quieter here: " + deck.track.credit;
+    return "";
+  }
+  function paint(des){
+    if (des === undefined) des = desired();
+    var show = !!(des || enabled);
+    btn.style.display = show ? "block" : "none";
+    btn.classList.toggle("on", enabled);
+    btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+    if (Date.now() < errorUntil){ btn.textContent = "Sound unavailable"; return; }
+    if (loading){ btn.textContent = "Loading sound\u2026"; return; }
+    var place = des ? des.track.place : (deck ? deck.track.place : "");
+    if (enabled){
+      btn.textContent = "\u25a0 " + (des && des.exact ? "Listening here" : "Listening \u00b7 " + place);
+      btn.title = des && des.exact
+        ? "Real recording from this stop. Tap to stop."
+        : "Real recording from " + place + (des && des.carried ? ", " + des.track.cityName : "") +
+          ", played quieter at this stop. Tap to stop.";
+    } else {
+      btn.textContent = "\u25b6 " + (des && des.exact ? "Listen here" : "Listen \u00b7 " + place);
+      btn.title = des && des.exact
+        ? "Hear a real recording from this stop. It follows you as you walk."
+        : "Hear the real recording from " + place + " in this city, played quieter here. It follows you as you walk.";
+    }
+    btn.setAttribute("aria-label", btn.title);
+  }
+  function ensureCtx(){
+    if (actx) return;
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    master = actx.createGain(); master.gain.value = 0.55;
+    panner = actx.createStereoPanner ? actx.createStereoPanner() : actx.createGain();
+    panner.connect(master); master.connect(actx.destination);
+    setInterval(function(){
+      if (enabled && deck && panner.pan) panner.pan.value = Math.sin(yaw - baseYaw) * 0.55;
+    }, 120);
+  }
+  function loadBuffer(track){
+    if (buffers[track.src]) return Promise.resolve(buffers[track.src]);
+    if (bufferPromises[track.src]) return bufferPromises[track.src];
+    bufferPromises[track.src] = fetch(track.src)
+      .then(function(r){ if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(function(ab){ return actx.decodeAudioData(ab); })
+      .then(function(buf){ buffers[track.src] = buf; return buf; });
+    return bufferPromises[track.src];
+  }
+  function ramp(d, gain, secs){
+    var now = actx.currentTime;
+    d.gainNode.gain.cancelScheduledValues(now);
+    d.gainNode.gain.setValueAtTime(d.gainNode.gain.value, now);
+    d.gainNode.gain.linearRampToValueAtTime(gain, now + Math.max(0.05, secs));
+    d.targetGain = gain;
+  }
+  function scheduleLoop(d, buffer){
+    var dur = buffer.duration, xf = Math.min(2, dur / 4), t0 = actx.currentTime + 0.05;
     function voice(at){
       var src = actx.createBufferSource(); src.buffer = buffer;
       var g = actx.createGain();
@@ -14702,47 +14883,105 @@ var ListenHere = (function(){
       g.gain.linearRampToValueAtTime(1, at + xf);
       g.gain.setValueAtTime(1, at + dur - xf);
       g.gain.linearRampToValueAtTime(0, at + dur);
-      src.connect(g); g.connect(panner);
+      src.connect(g); g.connect(d.gainNode);
       src.start(at); src.stop(at + dur + 0.1);
-      sources.push(src);
-      src.onended = function(){ var i = sources.indexOf(src); if (i >= 0) sources.splice(i, 1); };
+      d.sources.push(src);
+      src.onended = function(){ var i = d.sources.indexOf(src); if (i >= 0) d.sources.splice(i, 1); };
     }
     voice(t0);
-    timer = setInterval(function(){ if (playing) voice(actx.currentTime + (dur - xf) - ((actx.currentTime - t0) % (dur - xf)) - 0); }, (dur - xf) * 1000);
-    /* simpler: chain with timeout aligned to loop length */
-    clearInterval(timer);
     (function chain(nextAt){
-      timer = setTimeout(function(){ if (!playing) return; voice(nextAt); chain(nextAt + dur - xf); }, Math.max(0, (nextAt - actx.currentTime) * 1000));
+      d.timer = setTimeout(function(){
+        if (d.dead) return;
+        voice(nextAt); chain(nextAt + dur - xf);
+      }, Math.max(0, (nextAt - actx.currentTime) * 1000));
     })(t0 + dur - xf);
   }
-  function start(){
-    if (!current) return;
-    if (!actx){
-      actx = new (window.AudioContext || window.webkitAudioContext)();
-      master = actx.createGain(); master.gain.value = 0.55;
-      panner = actx.createStereoPanner ? actx.createStereoPanner() : actx.createGain();
-      panner.connect(master); master.connect(actx.destination);
-      setInterval(function(){ if (playing && panner.pan) panner.pan.value = Math.sin(yaw - baseYaw) * 0.55; }, 120);
+  function fadeOutDeck(d, secs){
+    if (!d || d.dead) return;
+    d.dead = true;
+    fadingDecks.push(d);
+    ramp(d, 0, secs);
+    setTimeout(function(){
+      if (d.timer) clearTimeout(d.timer);
+      d.sources.slice().forEach(function(s){ try { s.stop(); } catch(e){} });
+      d.sources = [];
+      try { d.gainNode.disconnect(); } catch(e){}
+      var i = fadingDecks.indexOf(d); if (i >= 0) fadingDecks.splice(i, 1);
+    }, secs * 1000 + 250);
+  }
+  function transition(des, fadeSecs){
+    var mySeq = ++seq;
+    loading = true; pendingSrc = des.track.src;
+    ensureCtx(); actx.resume();
+    loadBuffer(des.track).then(function(buf){
+      if (mySeq !== seq || !enabled) return;
+      loading = false; pendingSrc = null;
+      var old = deck;
+      var nd = { track: des.track, gainNode: actx.createGain(), sources: [],
+                 timer: null, targetGain: 0, exact: des.exact, carried: des.carried, dead: false };
+      nd.gainNode.gain.value = 0;
+      nd.gainNode.connect(panner);
+      deck = nd;
+      scheduleLoop(nd, buf);
+      ramp(nd, des.gain, fadeSecs);
+      if (old && old !== nd) fadeOutDeck(old, fadeSecs);
+      paint();
+    }).catch(function(){
+      if (mySeq !== seq) return;
+      loading = false; pendingSrc = null; enabled = false;
+      delete bufferPromises[des.track.src];
+      if (deck){ fadeOutDeck(deck, 0.3); deck = null; }
+      errorUntil = Date.now() + 2200;
+      paint();
+      setTimeout(function(){ paint(); }, 2300);
+    });
+    paint(des);
+  }
+  function refresh(){
+    var des = desired();
+    if (!enabled){ paint(des); return; }
+    if (!des){ paint(des); return; } /* on, but nothing to play here yet */
+    if (deck && deck.track.src === des.track.src){
+      deck.exact = des.exact; deck.carried = des.carried;
+      if (Math.abs(deck.targetGain - des.gain) > 0.001) ramp(deck, des.gain, 1.6);
+      paint(des); return;
     }
-    actx.resume();
-    btn.innerHTML = "Loading sound\u2026";
-    fetch(current.src).then(function(r){ if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      .then(function(ab){ return actx.decodeAudioData(ab); })
-      .then(function(buf){
-        buffer = buf; playing = true; baseYaw = yaw;
-        schedule(); refresh();
-      }).catch(function(){ playing = false; btn.innerHTML = "Sound unavailable"; setTimeout(refresh, 2200); });
+    if (loading && pendingSrc === des.track.src){ paint(des); return; }
+    transition(des, deck ? 1.8 : 0.9);
   }
-  function stop(){
-    playing = false;
-    if (timer) { clearTimeout(timer); clearInterval(timer); timer = null; }
-    sources.slice().forEach(function(src){ try { src.stop(); } catch(e){} });
-    sources = [];
+  function turnOff(fadeSecs){
+    enabled = false; seq++; loading = false; pendingSrc = null;
+    if (deck){ fadeOutDeck(deck, fadeSecs); deck = null; }
+    paint();
+  }
+  btn.addEventListener("click", function(){
+    if (enabled){ turnOff(0.45); return; }
+    enabled = true; baseYaw = yaw;
     refresh();
-  }
-  btn.addEventListener("click", function(){ playing ? stop() : start(); });
-  return { refresh: refresh, stop: stop, creditFor: creditFor, isPlaying: function(){ return playing; } };
+  });
+  return {
+    refresh: refresh,
+    stop: function(){ turnOff(0.3); },
+    creditFor: creditFor,
+    isPlaying: function(){ return enabled && !!deck; },
+    state: function(){
+      return {
+        enabled: enabled, loading: loading,
+        playing: !!deck,
+        src: deck ? deck.track.src : null,
+        place: deck ? deck.track.place : null,
+        exact: deck ? !!deck.exact : null,
+        carried: deck ? !!deck.carried : null,
+        gain: deck ? deck.gainNode.gain.value : 0,
+        targetGain: deck ? deck.targetGain : 0,
+        decks: (deck ? 1 : 0) + fadingDecks.length,
+        label: btn.textContent,
+        visible: btn.style.display !== "none"
+      };
+    }
+  };
 })();
+window.cwListen = ListenHere;
 
 /* ---------- Credits ---------- */
 var creditsEl = document.getElementById("credits");
