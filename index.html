@@ -14533,7 +14533,8 @@ timeSlider.addEventListener("input", function(){
     if (!file){ msg.textContent = "Pick a panorama photo."; apDone(); return; }
     msg.textContent = "Saving…";
     var img = new Image();
-    img.onload = function(){
+    var apSaved = false, apWarn = "";
+    img.onload = function(){ try {
       var scale = Math.min(1, 2048 / img.width, 1024 / img.height);
       var cv = document.createElement("canvas");
       cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
@@ -14549,7 +14550,8 @@ timeSlider.addEventListener("input", function(){
       catch(e){ msg.textContent = "This browser is blocking saved places, so nothing was saved. Private browsing can cause this."; apDone(); return; }
       try { mine = JSON.parse(rawMine || "[]"); if (!Array.isArray(mine)) throw new Error("not a list"); }
       catch(e){
-        try { if (rawMine) localStorage.setItem("cw-my-places-backup", rawMine); } catch(e2){}
+        try { if (rawMine) localStorage.setItem("cw-my-places-backup", rawMine); }
+        catch(e2){ apWarn = "Saved. Heads up: your earlier saved-place data was unreadable and a backup copy could not be kept, so it has been replaced by this save."; }
         mine = [];
       }
       mine.push(place);
@@ -14561,18 +14563,35 @@ timeSlider.addEventListener("input", function(){
           : "This browser would not save the place, so nothing was saved. Private browsing can cause this.";
         apDone(); return;
       }
+      apSaved = true;
       CITIES.push(place);
       if (window.cwAddCard) window.cwAddCard(place);
+      if (apWarn){
+        document.getElementById("apPhoto").value = "";
+        msg.textContent = apWarn;
+        return;
+      }
       form.style.display = "none";
       msg.textContent = "";
-      apDone();
       enterCity(place);
+    } catch(e){
+      form.style.display = "block";
+      msg.textContent = apSaved
+        ? "Your place was saved, but opening it hit a snag. Find it under Cities."
+        : "Something went wrong preparing that photo, so nothing was saved. Try again, or pick a smaller photo.";
+      if (apSaved) document.getElementById("apPhoto").value = "";
+    } finally { apDone(); }
     };
     img.onerror = function(){ msg.textContent = "That file would not open as a photo."; apDone(); };
-    var objUrl = URL.createObjectURL(file);
-    img.onload = (function(prev){ return function(){ URL.revokeObjectURL(objUrl); prev(); }; })(img.onload);
-    img.onerror = (function(prev){ return function(){ URL.revokeObjectURL(objUrl); prev(); }; })(img.onerror);
-    img.src = objUrl;
+    try {
+      var objUrl = URL.createObjectURL(file);
+      img.onload = (function(prev){ return function(){ URL.revokeObjectURL(objUrl); prev(); }; })(img.onload);
+      img.onerror = (function(prev){ return function(){ URL.revokeObjectURL(objUrl); prev(); }; })(img.onerror);
+      img.src = objUrl;
+    } catch(e){
+      msg.textContent = "That photo could not be opened, so nothing was saved. Try a different one.";
+      apDone();
+    }
   });
 })();
 </script>
