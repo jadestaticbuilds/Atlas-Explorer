@@ -44,6 +44,8 @@
   .picker-toggle button.on{background:rgba(216,169,78,.18);color:#e9c87e;border-color:rgba(216,169,78,.8)}
   #mapView{max-width:860px;margin:0 auto}
   .map-frame{position:relative;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.10);background:#0d141f;margin-bottom:14px}
+  #worldMap{aspect-ratio:2/1}
+  #worldMap img.map-img{position:absolute;inset:0;width:100%;height:100%}
   .map-frame img.map-img{display:block;width:100%;filter:invert(.88) brightness(.92) contrast(.92) sepia(.25) hue-rotate(175deg) saturate(.55);opacity:.9}
   .map-frame.inset{aspect-ratio:48/30}
   .map-frame.inset img.map-img{position:absolute;width:750%;max-width:none;left:-345.8%;top:-88%}
@@ -72,7 +74,7 @@
   #globeStage.zoomed .globe-pin .lbl,.globe-pin.sel .lbl{opacity:1}
   .globe-pin.sel .dot{background:#fff3d6;box-shadow:0 0 0 3px rgba(233,200,126,.9),0 0 14px rgba(233,200,126,.8)}
   .globe-pin:focus-visible{outline:2px solid #e9c87e;outline-offset:-6px;border-radius:50%}
-  #globeHint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:4;background:rgba(7,10,16,.55);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 13px;font-size:11.5px;color:#c8d4e2;white-space:nowrap;pointer-events:none}
+  #globeHint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:92%;z-index:4;background:rgba(7,10,16,.55);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 13px;font-size:11.5px;color:#c8d4e2;white-space:nowrap;pointer-events:none}
   #globeCard{display:none;margin-top:14px;background:rgba(12,17,25,.92);border:1px solid rgba(216,169,78,.45);border-radius:16px;overflow:hidden}
   #globeCard .gc-row{display:flex;gap:14px;padding:14px}
   #globeCard img{width:112px;height:84px;object-fit:cover;border-radius:10px;flex:none;background:#131c28}
@@ -85,6 +87,53 @@
   #globeEnter:active{background:rgba(216,169,78,.45)}
   #globeClose{min-width:48px;min-height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#c8d4e2;font-size:17px;cursor:pointer}
   #globeCredit{text-align:center;color:#66788c;font-size:11px;margin-top:10px}
+  /* Globe clusters + zoom controls (Dec 19 refine) */
+  .globe-cluster{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;background:none;border:none;cursor:pointer;z-index:6;padding:0}
+  .globe-cluster .bub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:30px;height:30px;padding:0 7px;border-radius:999px;background:rgba(216,169,78,.92);color:#171106;border:2px solid #0a0e14;box-shadow:0 0 0 2px rgba(233,200,126,.5),0 3px 12px rgba(0,0,0,.65);font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  #globeZoom{position:absolute;right:12px;bottom:44px;z-index:30;display:flex;flex-direction:column;gap:8px}
+  #globeZoom button{width:46px;height:46px;border-radius:50%;border:1px solid rgba(216,169,78,.55);background:rgba(7,10,16,.72);color:#f3d894;font-size:21px;line-height:1;cursor:pointer}
+  #globeZoom button:active{background:rgba(216,169,78,.4)}
+  #globeZoom button.small{font-size:15px}
+  /* Map refine: dots only, region chips, tap card */
+  .map-chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:0 auto 14px}
+  .map-chips button{background:rgba(255,255,255,.06);border:1px solid rgba(216,169,78,.35);color:#c8d4e2;font-size:12px;letter-spacing:.08em;padding:9px 15px;min-height:40px;border-radius:999px;cursor:pointer}
+  .map-chips button.on{background:rgba(216,169,78,.2);color:#e9c87e;border-color:rgba(216,169,78,.8)}
+  .map-pin.dim{opacity:.14}
+  .map-pin.visited .dot{background:#9fd8a8;box-shadow:0 0 0 2px rgba(159,216,168,.5),0 2px 8px rgba(0,0,0,.6)}
+  .map-pin.sel .dot{background:#fff3d6;box-shadow:0 0 0 3px rgba(233,200,126,.9),0 0 14px rgba(233,200,126,.8)}
+  .map-frame.sa{aspect-ratio:48/30}
+  .map-frame.sa img.map-img{position:absolute;width:1125%;max-width:none;left:-590%;top:-545%}
+  #mapCard{display:none;margin:0 auto 14px;max-width:860px;background:rgba(12,17,25,.95);border:1px solid rgba(216,169,78,.45);border-radius:16px;overflow:hidden}
+  #mapCard .gc-row{display:flex;gap:14px;padding:14px}
+  #mapCard img{width:112px;height:84px;object-fit:cover;border-radius:10px;flex:none;background:#131c28}
+  #mapCard .gc-name{font-family:Georgia,"Times New Roman",serif;font-size:24px;line-height:1.1}
+  #mapCard .gc-country{letter-spacing:.22em;font-size:10.5px;color:#e9c87e;text-transform:uppercase;margin-bottom:3px}
+  #mapCard .gc-line{color:#c8d4e2;font-size:13.5px;line-height:1.5;margin-top:4px}
+  #mapCard .gc-actions{display:flex;gap:10px;padding:0 14px 14px}
+  #mapEnter{flex:1;min-height:48px;border-radius:12px;border:1px solid rgba(216,169,78,.7);background:rgba(216,169,78,.2);color:#f3d894;font-size:15px;cursor:pointer}
+  #mapClose{min-width:48px;min-height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#c8d4e2;font-size:17px;cursor:pointer}
+  .map-note{text-align:center;color:#8fa3ba;font-size:12.5px;margin:2px 0 14px}
+  /* List refine: continent / country groups, compact rows */
+  #cityList{max-width:860px;margin:0 auto;text-align:left}
+  .list-search{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(216,169,78,.4);border-radius:999px;color:#f2e7cf;font-size:15px;padding:13px 18px;margin-bottom:14px;outline:none}
+  .list-search::placeholder{color:#8fa3ba}
+  .list-jump{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:8px}
+  .list-jump button{background:rgba(255,255,255,.06);border:1px solid rgba(216,169,78,.35);color:#c8d4e2;font-size:12px;padding:9px 14px;min-height:40px;border-radius:999px;cursor:pointer}
+  .list-jump button:active{background:rgba(216,169,78,.3)}
+  .cont-head{display:flex;align-items:baseline;gap:10px;margin:28px 2px 4px}
+  .cont-head .t{font-family:Georgia,"Times New Roman",serif;font-size:27px;color:#f2e7cf}
+  .cont-head .n{color:#d8a94e;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+  .cont-head:after{content:"";flex:1;height:1px;background:rgba(216,169,78,.3)}
+  .country-head{letter-spacing:.22em;font-size:11px;color:#e9c87e;text-transform:uppercase;margin:18px 2px 8px}
+  .place-row{display:flex;gap:13px;align-items:center;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:9px;margin-bottom:9px;cursor:pointer}
+  .place-row:active{background:rgba(216,169,78,.16)}
+  .place-row img{width:92px;height:66px;object-fit:cover;border-radius:10px;flex:none;background:#131c28}
+  .place-row .pr-main{flex:1;min-width:0}
+  .place-row .pr-name{font-family:Georgia,"Times New Roman",serif;font-size:19px;line-height:1.15;color:#f2e7cf}
+  .place-row .pr-line{color:#9fb0c0;font-size:12.5px;line-height:1.45;margin-top:2px}
+  .place-row .pr-tag{flex:none;color:#e9c87e;border:1px solid rgba(216,169,78,.5);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;padding:5px 9px;border-radius:999px}
+  .place-row .pr-tag.walked{color:#9fd8a8;border-color:rgba(159,216,168,.55)}
+  .list-empty{text-align:center;color:#8fa3ba;padding:26px 0;font-size:14px}
   /* Globe dive: picker rides above the walk while it fades/scales away */
   #picker.dive-overlay{z-index:20;will-change:opacity,transform}
   #picker.dive-overlay #globeHint{color:#f2e7cf;border-color:rgba(216,169,78,.6)}
@@ -195,12 +244,11 @@
     #globeStage{height:min(68dvh,640px)}
     #globeCard img{width:160px;height:110px}
     .map-pin .lbl{font-size:15px}
-    /* List view becomes a grid. The toggle sets inline display:block,
-       so match that state to lay the cards out in columns. */
-    #cityList[style*="block"]{display:grid!important;grid-template-columns:repeat(2,1fr);gap:18px;max-width:1040px;margin:0 auto}
-    #cityList .city-card{max-width:none;margin:0;aspect-ratio:16/9;transition:transform .18s ease,border-color .18s ease}
-    #cityList .city-card:hover{transform:translateY(-2px);border-color:rgba(216,169,78,.55)}
-    .city-card .name{font-size:30px}
+    /* Grouped list: wider reading column, rows in two columns per country */
+    #cityList{max-width:1040px}
+    .place-row:hover{border-color:rgba(216,169,78,.55)}
+    .place-row img{width:120px;height:84px}
+    .place-row .pr-name{font-size:21px}
     .picker-toggle button:hover{border-color:rgba(216,169,78,.8);color:#e9c87e}
 
     /* Walk HUD: more air, controls grouped instead of stretched edge to edge */
@@ -252,7 +300,7 @@
     #picker h1{font-size:64px}
     #mapView{max-width:1180px}
     #globeView{max-width:1180px}
-    #cityList[style*="block"]{grid-template-columns:repeat(3,1fr);gap:20px;max-width:1180px}
+    #cityList{max-width:1180px}
     .hud-top{padding-left:max(40px,env(safe-area-inset-left));padding-right:max(40px,env(safe-area-inset-right))}
     .hud-top .stop{font-size:32px}
     .hud-bottom{padding-left:max(40px,env(safe-area-inset-left));padding-right:max(40px,env(safe-area-inset-right))}
@@ -266,7 +314,7 @@
   @media (min-width:1600px){
     #mapView{max-width:1320px}
     #globeView{max-width:1320px}
-    #cityList[style*="block"]{max-width:1320px}
+    #cityList{max-width:1180px}
     #fact{width:560px;max-width:560px}
   }
 </style>
@@ -283,7 +331,8 @@
       <div id="globeStage" aria-label="Interactive globe. Drag to spin, pinch or scroll to zoom, tap a gold pin to choose a place.">
         <canvas id="globeCanvas"></canvas>
         <div id="globePins"></div>
-        <div id="globeHint">Drag to spin &middot; pinch to zoom &middot; tap a pin</div>
+        <div id="globeHint">Drag to spin &middot; pinch to zoom &middot; tap a count</div>
+        <div id="globeZoom"><button id="globeZoomIn" aria-label="Zoom globe in">+</button><button id="globeZoomOut" aria-label="Zoom globe out">&minus;</button><button id="globeZoomReset" class="small" aria-label="Reset globe view">&#8962;</button></div>
       </div>
       <div id="globeCard">
         <div class="gc-row"><img id="globeCardImg" alt=""><div><div class="gc-country" id="globeCardCountry"></div><div class="gc-name" id="globeCardName"></div><div class="gc-line" id="globeCardLine"></div><div class="gc-stops" id="globeCardStops"></div></div></div>
@@ -292,8 +341,15 @@
       <div id="globeCredit">Earth texture: <a href="https://commons.wikimedia.org/wiki/File:Land_ocean_ice_cloud_hires.jpg">NASA Blue Marble</a>, public domain, via Wikimedia Commons.</div>
     </div>
     <div id="mapView" style="display:none">
-      <div class="map-frame" id="worldMap"><img class="map-img" alt="" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/BlankMap-World-Equirectangular.svg/1280px-BlankMap-World-Equirectangular.svg.png"></div>
-      <div class="map-frame inset" id="europeMap"><img class="map-img" alt="" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/BlankMap-World-Equirectangular.svg/1920px-BlankMap-World-Equirectangular.svg.png"><div class="map-cap">Europe</div></div>
+      <div class="map-chips" id="mapChips"></div>
+      <div id="mapCard">
+        <div class="gc-row"><img id="mapCardImg" alt=""><div><div class="gc-country" id="mapCardCountry"></div><div class="gc-name" id="mapCardName"></div><div class="gc-line" id="mapCardLine"></div></div></div>
+        <div class="gc-actions"><button id="mapEnter">Enter</button><button id="mapClose" aria-label="Close place card">&times;</button></div>
+      </div>
+      <div class="map-note">Tap a dot to see the place. Green means you have walked it.</div>
+      <div class="map-frame" id="worldMap"><img class="map-img" alt="" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/BlankMap-World-Equirectangular.svg/1280px-BlankMap-World-Equirectangular.svg.png"><div class="map-cap">World</div></div>
+      <div class="map-frame inset" id="europeMap"><img class="map-img" alt="" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/BlankMap-World-Equirectangular.svg/1920px-BlankMap-World-Equirectangular.svg.png"><div class="map-cap">Europe, closer</div></div>
+      <div class="map-frame sa" id="saMap"><img class="map-img" alt="" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/BlankMap-World-Equirectangular.svg/1920px-BlankMap-World-Equirectangular.svg.png"><div class="map-cap">South Africa, closer</div></div>
     </div>
     <div id="cityList" style="display:none"></div>
     <button id="addPlaceBtn">+ Add your own place</button>
@@ -17933,54 +17989,183 @@ function keyActivate(el, label, fn){
     if (ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); fn(); }
   });
 }
-CITIES.forEach(function(c){
-  var card = document.createElement("div");
-  card.className = "city-card" + (c.soon ? " soon" : "");
-  var cover = c.cover || (c.stops && c.stops[0] && c.stops[0].img);
-  card.innerHTML =
-    (cover ? '<img alt="" loading="lazy" src="' + cover + '">' : "") +
-    '<div class="shade"></div>' +
-    '<div class="tag">' + (c.soon ? "Coming next" : c.mine ? "Yours" : c.gallery ? "Gallery" : "Walk it") + "</div>" +
-    (CW_VISITED[c.id] ? '<div class="visited">Walked</div>' : "") +
-    '<div class="meta"><div class="name"></div><div class="line"></div></div>';
-  card.querySelector(".name").textContent = c.name;
-  card.querySelector(".line").textContent = c.country + " · " + c.line;
-  if (!c.soon){ card.addEventListener("click", function(){ enterCity(c); }); keyActivate(card, (c.gallery ? "View " : "Walk ") + c.name, function(){ enterCity(c); }); }
-  cityListEl.appendChild(card);
-});
-window.cwAddCard = function(c){
-  var card = document.createElement("div");
-  card.className = "city-card";
-  var cover = c.cover || (c.stops && c.stops[0] && c.stops[0].img);
-  card.innerHTML = (cover ? '<img alt="" loading="lazy">' : "") +
-    '<div class="shade"></div><div class="tag">Yours</div>' +
-    '<div class="meta"><div class="name"></div><div class="line"></div></div>';
-  if (cover) card.querySelector("img").src = cover;
-  card.querySelector(".name").textContent = c.name;
-  card.querySelector(".line").textContent = c.country + " · " + c.line;
-  card.addEventListener("click", function(){ enterCity(c); });
-  keyActivate(card, "Walk " + c.name, function(){ enterCity(c); });
-  cityListEl.appendChild(card);
+/* Continent + country grouping (Dec 19 refine) */
+var CONTINENT_OF = {
+  "France":"Europe","Italy":"Europe","Germany":"Europe","England":"Europe","Greece":"Europe",
+  "Netherlands":"Europe","Ireland":"Europe","Switzerland":"Europe","Poland":"Europe",
+  "Ukraine":"Europe","Cyprus":"Europe","Switzerland and Germany":"Europe",
+  "South Africa":"Africa","Tanzania":"Africa",
+  "Japan":"Asia","China":"Asia","India":"Asia","Jordan":"Asia",
+  "United States":"North America","Washington DC":"North America",
+  "United States and Canada":"North America","Mexico":"North America",
+  "Brazil":"South America","Peru":"South America","Brazil and Argentina":"South America"
 };
-/* Map pins: world frame (dot + label outside Europe) and Europe inset (labelled) */
-function mapPin(c, xPct, yPct, labelled, flip){
+function continentOf(c){
+  if (c.mine) return "Yours";
+  return CONTINENT_OF[c.country] || "Elsewhere";
+}
+function countryOf(c){
+  if (c.mine) return "Your places";
+  if (c.country === "Washington DC") return "United States";
+  return c.country || "Elsewhere";
+}
+var CONTINENT_ORDER = ["Yours","Europe","Africa","Asia","North America","South America","Elsewhere"];
+
+/* List: grouped by continent, then country, compact rows + search */
+function buildCityList(){
+  cityListEl.innerHTML = "";
+  var search = document.createElement("input");
+  search.className = "list-search"; search.type = "search";
+  search.placeholder = "Search " + CITIES.length + " places, countries...";
+  search.setAttribute("aria-label", "Search places");
+  cityListEl.appendChild(search);
+  var jump = document.createElement("div"); jump.className = "list-jump";
+  cityListEl.appendChild(jump);
+  var body = document.createElement("div"); cityListEl.appendChild(body);
+  var empty = document.createElement("div"); empty.className = "list-empty";
+  empty.textContent = "No places match that search."; empty.style.display = "none";
+  cityListEl.appendChild(empty);
+
+  var groups = {};
+  CITIES.forEach(function(c){
+    var cont = continentOf(c), ctry = countryOf(c);
+    groups[cont] = groups[cont] || {};
+    (groups[cont][ctry] = groups[cont][ctry] || []).push(c);
+  });
+  var sections = [];
+  CONTINENT_ORDER.forEach(function(cont){
+    if (!groups[cont]) return;
+    var countries = Object.keys(groups[cont]).sort();
+    var total = countries.reduce(function(n,k){ return n + groups[cont][k].length; }, 0);
+    var sec = document.createElement("div"); sec.className = "cont-sec";
+    var head = document.createElement("div"); head.className = "cont-head";
+    head.innerHTML = '<span class="t"></span><span class="n"></span>';
+    head.querySelector(".t").textContent = cont;
+    head.querySelector(".n").textContent = total + (total === 1 ? " place" : " places");
+    sec.appendChild(head);
+    var countrySecs = [];
+    countries.forEach(function(ctry){
+      var places = groups[cont][ctry].slice().sort(function(x,y){ return x.name.localeCompare(y.name); });
+      var csec = document.createElement("div");
+      var ch = document.createElement("div"); ch.className = "country-head"; ch.textContent = ctry;
+      csec.appendChild(ch);
+      var rows = [];
+      places.forEach(function(c){
+        var row = document.createElement("div"); row.className = "place-row";
+        var cover = c.cover || (c.stops && c.stops[0] && c.stops[0].img);
+        row.innerHTML = (cover ? '<img alt="" loading="lazy">' : "") +
+          '<div class="pr-main"><div class="pr-name"></div><div class="pr-line"></div></div>' +
+          '<div class="pr-tag' + (CW_VISITED[c.id] ? " walked" : "") + '">' +
+          (c.soon ? "Soon" : CW_VISITED[c.id] ? "Walked" : c.mine ? "Yours" : c.gallery ? "Gallery" : "Walk") + "</div>";
+        if (cover) row.querySelector("img").src = cover;
+        row.querySelector(".pr-name").textContent = c.name;
+        row.querySelector(".pr-line").textContent =
+          (c.stops ? c.stops.length + (c.gallery ? " views" : c.stops.length === 1 ? " stop" : " stops") + " · " : "") + (c.line || "");
+        if (!c.soon){
+          row.addEventListener("click", function(){ enterCity(c); });
+          keyActivate(row, (c.gallery ? "View " : "Walk ") + c.name + ", " + ctry, function(){ enterCity(c); });
+        }
+        csec.appendChild(row);
+        rows.push({ el: row, hay: (c.name + " " + ctry + " " + cont + " " + (c.line || "")).toLowerCase() });
+      });
+      sec.appendChild(csec);
+      countrySecs.push({ el: csec, rows: rows });
+    });
+    body.appendChild(sec);
+    sections.push({ el: sec, countries: countrySecs });
+    var jb = document.createElement("button"); jb.type = "button";
+    jb.textContent = cont + " " + total;
+    jb.addEventListener("click", function(){
+      sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    jump.appendChild(jb);
+  });
+  search.addEventListener("input", function(){
+    var q = search.value.trim().toLowerCase(), any = false;
+    sections.forEach(function(sec){
+      var secAny = false;
+      sec.countries.forEach(function(cs){
+        var cAny = false;
+        cs.rows.forEach(function(r){
+          var show = !q || r.hay.indexOf(q) >= 0;
+          r.el.style.display = show ? "flex" : "none";
+          if (show) cAny = true;
+        });
+        cs.el.style.display = cAny ? "block" : "none";
+        if (cAny) secAny = true;
+      });
+      sec.el.style.display = secAny ? "block" : "none";
+      if (secAny) any = true;
+    });
+    empty.style.display = any ? "none" : "block";
+  });
+}
+buildCityList();
+window.cwAddCard = function(){ buildCityList(); };
+
+/* Map: dots only. Tap a dot for its card. Region chips dim the rest. */
+var mapSelected = null, mapPinsAll = [];
+function selectMapPlace(c){
+  mapSelected = c;
+  mapPinsAll.forEach(function(p){ p.el.classList.toggle("sel", p.c === c); });
+  var cover = c.cover || (c.stops && c.stops[0] && c.stops[0].img);
+  var img = document.getElementById("mapCardImg");
+  if (cover){ img.src = cover; img.style.display = "block"; } else img.style.display = "none";
+  document.getElementById("mapCardCountry").textContent = countryOf(c) + " · " + continentOf(c);
+  document.getElementById("mapCardName").textContent = c.name;
+  document.getElementById("mapCardLine").textContent =
+    (c.stops ? c.stops.length + (c.gallery ? " views · Gallery" : c.stops.length === 1 ? " stop to walk" : " stops to walk") + " · " : "") + (c.line || "");
+  var enter = document.getElementById("mapEnter");
+  enter.textContent = c.soon ? "Coming next" : (c.gallery ? "View " : "Walk ") + c.name;
+  enter.disabled = !!c.soon;
+  var card = document.getElementById("mapCard");
+  card.style.display = "block";
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+document.getElementById("mapEnter").addEventListener("click", function(){
+  if (mapSelected && !mapSelected.soon) enterCity(mapSelected);
+});
+document.getElementById("mapClose").addEventListener("click", function(){
+  mapSelected = null;
+  document.getElementById("mapCard").style.display = "none";
+  mapPinsAll.forEach(function(p){ p.el.classList.remove("sel"); });
+});
+function mapPin(c, xPct, yPct){
   var pin = document.createElement("div");
-  pin.className = "map-pin" + (CW_VISITED[c.id] ? " visited" : "") + (c.soon ? " soon" : "") + (flip === "below" ? " below" : flip === "above" ? " above" : flip ? " flip" : "");
+  pin.className = "map-pin" + (CW_VISITED[c.id] ? " visited" : "") + (c.soon ? " soon" : "");
   pin.style.left = xPct + "%"; pin.style.top = yPct + "%";
-  pin.innerHTML = '<span class="dot"></span>' + (labelled ? '<span class="lbl"></span>' : "");
-  if (labelled) pin.querySelector(".lbl").textContent = c.name + (c.soon ? " (soon)" : "");
-  if (!c.soon){ pin.addEventListener("click", function(){ enterCity(c); }); keyActivate(pin, (c.gallery ? "View " : "Walk ") + c.name, function(){ enterCity(c); }); }
+  pin.innerHTML = '<span class="dot"></span>';
+  pin.title = c.name;
+  pin.addEventListener("click", function(){ selectMapPlace(c); });
+  keyActivate(pin, c.name + ", " + countryOf(c), function(){ selectMapPlace(c); });
+  mapPinsAll.push({ c: c, el: pin });
   return pin;
 }
 var worldMapEl = document.getElementById("worldMap");
 var europeMapEl = document.getElementById("europeMap");
-var FLIP = { venice:1, rome:1, palermo:1, london:1, hamburg:1, dresden:"below", dusseldorf:"above", kyoto:1, peninsula:1, cinqueterre:"above", washington:"below", georgetown:1, amsterdam:"above", athens:1, bellapais:"below", tulsa:1, niagara:1, dublin:1, saxonswitzerland:"below", stuttgart:1, graaffreinet:"above", blaubeuren:1 };
+var saMapEl = document.getElementById("saMap");
 CITIES.forEach(function(c){
-  if (c.lat === undefined) return;
-  var inEurope = c.lon > -14 && c.lon < 34 && c.lat > 34 && c.lat < 64;
-  worldMapEl.appendChild(mapPin(c, (c.lon + 180) / 360 * 100, (90 - c.lat) / 180 * 100, !inEurope, !!FLIP[c.id]));
-  if (inEurope) europeMapEl.appendChild(mapPin(c, (c.lon + 14) / 48 * 100, (64 - c.lat) / 30 * 100, true, !!FLIP[c.id]));
+  if (c.lat === undefined || c.lon === undefined) return;
+  worldMapEl.appendChild(mapPin(c, (c.lon + 180) / 360 * 100, (90 - c.lat) / 180 * 100));
+  if (c.lon > -14 && c.lon < 34 && c.lat > 34 && c.lat < 64)
+    europeMapEl.appendChild(mapPin(c, (c.lon + 14) / 48 * 100, (64 - c.lat) / 30 * 100));
+  if (c.lon > 8.7 && c.lon < 40.7 && c.lat < -19 && c.lat > -39)
+    saMapEl.appendChild(mapPin(c, (c.lon - 8.7) / 32 * 100, (-19 - c.lat) / 20 * 100));
 });
+(function(){
+  var chipsEl = document.getElementById("mapChips");
+  ["All","Europe","Africa","Asia","North America","South America"].forEach(function(name, i){
+    var b = document.createElement("button"); b.type = "button"; b.textContent = name;
+    if (i === 0) b.className = "on";
+    b.addEventListener("click", function(){
+      chipsEl.querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x === b); });
+      mapPinsAll.forEach(function(p){
+        p.el.classList.toggle("dim", name !== "All" && continentOf(p.c) !== name);
+      });
+    });
+    chipsEl.appendChild(b);
+  });
+})();
 var mapViewEl = document.getElementById("mapView");
 var globeViewEl = document.getElementById("globeView");
 var togGlobe = document.getElementById("togGlobe"), togMap = document.getElementById("togMap"), togList = document.getElementById("togList");
@@ -18236,6 +18421,60 @@ var Globe = (function(){
     } catch(e){ glFailed = true; }
   }
 
+  /* Clusters: nearby pins collapse into a gold count bubble at low zoom.
+     Tapping a bubble flies the globe to that cluster and zooms in. */
+  var clusterBtns = [], liveClusters = [];
+  for (var ci = 0; ci < 24; ci++){
+    (function(){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "globe-cluster"; b.style.display = "none";
+      b.innerHTML = '<span class="bub"></span>';
+      b.addEventListener("click", function(ev){
+        ev.stopPropagation();
+        if (ev.detail > 0) return; /* pointer taps handled by stage hit-test */
+        var cl = b._cluster; if (cl) flyToCluster(cl);
+      });
+      pinsEl2.appendChild(b);
+      clusterBtns.push(b);
+    })();
+  }
+  var fly = null;
+  function flyTo(lat, lon, targetZoom){
+    interacted = true; velY = 0; velX = 0;
+    var tY = -lon * Math.PI / 180;
+    while (tY - rotY > Math.PI) tY -= Math.PI * 2;
+    while (tY - rotY < -Math.PI) tY += Math.PI * 2;
+    fly = { t0: null, dur: reduced ? 1 : 650,
+      fromY: rotY, fromX: rotX, fromZ: zoom,
+      toY: tY, toX: Math.max(-1.25, Math.min(1.25, lat * Math.PI / 180)),
+      toZ: Math.max(1, Math.min(7, targetZoom)) };
+  }
+  function flyToCluster(cl){
+    flyTo(cl.lat, cl.lon, Math.max(zoom * 2.4, 3));
+  }
+  function stepFly(t){
+    if (!fly) return;
+    if (fly.t0 === null) fly.t0 = t;
+    var p = Math.min(1, (t - fly.t0) / fly.dur);
+    var e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    rotY = fly.fromY + (fly.toY - fly.fromY) * e;
+    rotX = fly.fromX + (fly.toX - fly.fromX) * e;
+    zoom = fly.fromZ * Math.exp(Math.log(fly.toZ / fly.fromZ) * e);
+    if (p >= 1) fly = null;
+  }
+  document.getElementById("globeZoomIn").addEventListener("click", function(ev){
+    ev.stopPropagation(); flyTo(rotX * 180 / Math.PI, -rotY * 180 / Math.PI, zoom * 1.7);
+  });
+  document.getElementById("globeZoomOut").addEventListener("click", function(ev){
+    ev.stopPropagation(); flyTo(rotX * 180 / Math.PI, -rotY * 180 / Math.PI, zoom / 1.7);
+  });
+  document.getElementById("globeZoomReset").addEventListener("click", function(ev){
+    ev.stopPropagation(); flyTo(24, 15, 1);
+  });
+  ["globeZoomIn","globeZoomOut","globeZoomReset"].forEach(function(id){
+    document.getElementById(id).addEventListener("pointerdown", function(ev){ ev.stopPropagation(); });
+  });
+
   function project(c, w, h){
     var phi = c.lat * Math.PI / 180, lam = c.lon * Math.PI / 180;
     var x = Math.cos(phi) * Math.sin(lam), y = Math.sin(phi), z = Math.cos(phi) * Math.cos(lam);
@@ -18266,22 +18505,72 @@ var Globe = (function(){
       gl2.uniform1f(uni.useTex, texReady ? 1 : 0);
       gl2.drawElements(gl2.TRIANGLES, indexCount, gl2.UNSIGNED_SHORT, 0);
     }
-    stage.classList.toggle("zoomed", zoom > 1.55);
+    stage.classList.toggle("zoomed", zoom > 4.2);
+    var visible = [];
     pinBtns.forEach(function(p){
       var q = project(p.c, w, h);
+      p.q = q;
       if (q.z <= 0.06){ p.el.style.display = "none"; return; }
+      visible.push(p);
+    });
+    /* Greedy screen-space clustering; radius shrinks as you zoom in,
+       and clustering switches off once pins have room to breathe. */
+    var clusterR = zoom < 1.6 ? 30 : zoom < 2.6 ? 26 : zoom < 4 ? 20 : 0;
+    var clusters = [], clustered = {};
+    if (clusterR > 0 && !diving){
+      visible.forEach(function(p){
+        if (selected === p.c) return;
+        var found = null;
+        for (var i = 0; i < clusters.length; i++){
+          var cl = clusters[i];
+          if (Math.hypot(cl.x - p.q.x, cl.y - p.q.y) < clusterR){ found = cl; break; }
+        }
+        if (!found){ found = { x: p.q.x, y: p.q.y, members: [] }; clusters.push(found); }
+        found.members.push(p);
+        var n = found.members.length;
+        found.x += (p.q.x - found.x) / n;
+        found.y += (p.q.y - found.y) / n;
+      });
+      clusters = clusters.filter(function(cl){ return cl.members.length > 1; });
+      clusters.forEach(function(cl){
+        var sx = 0, sy = 0, sz = 0;
+        cl.members.forEach(function(p){
+          clustered[p.c.id] = 1;
+          var phi = p.c.lat * Math.PI / 180, lam = p.c.lon * Math.PI / 180;
+          sx += Math.cos(phi) * Math.sin(lam); sy += Math.sin(phi); sz += Math.cos(phi) * Math.cos(lam);
+        });
+        var len = Math.hypot(sx, sy, sz) || 1;
+        cl.lat = Math.asin(sy / len) * 180 / Math.PI;
+        cl.lon = Math.atan2(sx, sz) * 180 / Math.PI;
+      });
+    }
+    liveClusters = clusters;
+    visible.forEach(function(p){
+      if (clustered[p.c.id]){ p.el.style.display = "none"; return; }
       p.el.style.display = "block";
-      p.el.style.left = q.x + "px";
-      p.el.style.top = q.y + "px";
-      p.el.style.opacity = Math.min(1, 0.35 + q.z * 1.4);
-      p.el.style.zIndex = 3 + Math.round(q.z * 10);
+      p.el.style.left = p.q.x + "px";
+      p.el.style.top = p.q.y + "px";
+      p.el.style.opacity = Math.min(1, 0.35 + p.q.z * 1.4);
+      p.el.style.zIndex = 3 + Math.round(p.q.z * 10);
+    });
+    clusterBtns.forEach(function(b, i){
+      var cl = clusters[i];
+      if (!cl){ b.style.display = "none"; b._cluster = null; return; }
+      b._cluster = cl;
+      b.style.display = "block";
+      b.style.left = cl.x + "px";
+      b.style.top = cl.y + "px";
+      b.setAttribute("aria-label", cl.members.length + " places here. Tap to zoom in.");
+      var bub = b.querySelector(".bub");
+      if (bub.textContent !== String(cl.members.length)) bub.textContent = cl.members.length;
     });
   }
 
   function frame(t){
     if (!running) return;
     var dt = Math.min(50, t - lastT || 16); lastT = t;
-    if (!dragging && !diving){
+    stepFly(t);
+    if (!dragging && !diving && !fly){
       if (!interacted && !reduced) rotY -= 0.000025 * dt; /* slow drift until first touch */
       rotY += velY * dt; rotX += velX * dt;
       var decay = Math.pow(0.94, dt / 16); velY *= decay; velX *= decay;
@@ -18312,14 +18601,14 @@ var Globe = (function(){
     if (ids.length === 2){
       var a = pointers[ids[0]], b = pointers[ids[1]];
       var d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (pinchDist > 0) zoom = Math.max(1, Math.min(3.2, zoom * d / pinchDist));
+      if (pinchDist > 0) zoom = Math.max(1, Math.min(7, zoom * d / pinchDist));
       pinchDist = d; dragMoved += 4;
       return;
     }
     var dx = ev.clientX - lastX, dy = ev.clientY - lastY;
     lastX = ev.clientX; lastY = ev.clientY;
     dragMoved += Math.abs(dx) + Math.abs(dy);
-    var k = 0.0052 / Math.sqrt(zoom);
+    var k = 0.0052 / Math.pow(zoom, 0.85);
     rotY += dx * k; rotX += dy * k;
     rotX = Math.max(-1.25, Math.min(1.25, rotX));
     var nowMs = performance.now(), dtMs = Math.max(8, nowMs - (stage._lastMoveMs || nowMs)); stage._lastMoveMs = nowMs;
@@ -18331,6 +18620,12 @@ var Globe = (function(){
     if (ev.type === "pointerup" && dragMoved <= 8 && Object.keys(pointers).length === 1){
       var r = stage.getBoundingClientRect();
       var tx = ev.clientX - r.left, ty = ev.clientY - r.top, best = null, bestD = 30;
+      var bestCl = null, bestClD = 34;
+      liveClusters.forEach(function(cl){
+        var d = Math.hypot(cl.x - tx, cl.y - ty);
+        if (d < bestClD){ bestClD = d; bestCl = cl; }
+      });
+      if (bestCl){ velY = 0; velX = 0; flyToCluster(bestCl); delete pointers[ev.pointerId]; dragging = false; return; }
       pinBtns.forEach(function(p){
         if (p.el.style.display === "none") return;
         var d = Math.hypot(parseFloat(p.el.style.left) - tx, parseFloat(p.el.style.top) - ty);
@@ -18349,12 +18644,12 @@ var Globe = (function(){
   stage.addEventListener("pointercancel", endPointer);
   stage.addEventListener("wheel", function(ev){
     ev.preventDefault(); if (diving) return; interacted = true;
-    zoom = Math.max(1, Math.min(3.2, zoom * (ev.deltaY < 0 ? 1.12 : 0.89)));
+    zoom = Math.max(1, Math.min(7, zoom * (ev.deltaY < 0 ? 1.12 : 0.89)));
   }, { passive: false });
   stage.addEventListener("dblclick", function(){
     if (diving) return;
     interacted = true;
-    zoom = zoom > 1.6 ? 1 : 2.2;
+    zoom = zoom < 1.8 ? 2.6 : zoom < 4 ? 5 : 1;
   });
 
   return {
@@ -18368,6 +18663,7 @@ var Globe = (function(){
     state: function(){ return { rotY: rotY, rotX: rotX, zoom: zoom, tex: texReady,
       diving: diving, diveProgress: diveProgress,
       pins: pinBtns.filter(function(p){ return p.el.style.display !== "none"; }).length,
+      clusters: liveClusters.map(function(cl){ return cl.members.length; }),
       total: pinBtns.length, selected: selected ? selected.id : null }; }
   };
 })();
