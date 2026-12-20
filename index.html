@@ -18918,28 +18918,178 @@ nextBtn.addEventListener("click", function(){
 
 
 /* ---------- Listen here: real field recordings that follow the walk ----------
-   Toggle on at a recorded stop (Paris / Venice / Kyoto) and the sound
+   Toggle on in a recorded place and the sound
    stays with you stop to stop until you switch it off or leave via
-   Cities. Stops without their own recording keep the city's recording
+   Cities. Stops without their own recording keep the place recording
    at lower gain, labelled with where it was actually recorded; walking
    into a city with a different recording crossfades between the two. */
 var ListenHere = (function(){
   var TRACKS = {
-    "paris|Notre-Dame Parvis": {
-      city: "paris", cityName: "Paris", place: "Notre-Dame Parvis",
+    "paris": {
+      city: "paris", cityName: "Paris", place: "Notre-Dame Parvis", exactStop: "Notre-Dame Parvis",
       src: "listen-paris-notredame.mp3",
       credit: 'Real field recording in front of Notre-Dame, tourists on the parvis, recorded 2 Jan 2019 by <a href="https://archive.org/details/aporee_42440_48402">Vincent Duseigne</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, via Radio Aporee. Excerpt trimmed and level-matched.'
     },
-    "venice|San Giuseppe Bridge": {
-      city: "venice", cityName: "Venice", place: "San Giuseppe Bridge",
+    "venice": {
+      city: "venice", cityName: "Venice", place: "San Giuseppe Bridge", exactStop: "San Giuseppe Bridge",
       src: "listen-venice-canal.mp3",
       credit: 'Real field recording at a waterside cafe in Venice, boats and people passing, recorded Oct 2011 by <a href="https://freesound.org/people/aarom/sounds/132986/">aarom</a>, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>, via Freesound. Excerpt trimmed and level-matched.'
     },
-    "kyoto|Kennin-ji Garden Corridor": {
-      city: "kyoto", cityName: "Kyoto", place: "Kennin-ji Garden Corridor",
+    "kyoto": {
+      city: "kyoto", cityName: "Kyoto", place: "Kennin-ji Garden Corridor", exactStop: "Kennin-ji Garden Corridor",
       src: "listen-kyoto-temple.mp3",
       credit: 'Real field recording at a small temple near the Philosopher\u2019s Road, Kyoto, recorded 22 May 2018 by <a href="https://freesound.org/people/LG/sounds/462733/">LG</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched.'
-    }
+    },
+    "graaffreinet": {
+      city: "graaffreinet", cityName: "Graaff-Reinet", place: "Nieu-Bethesda, Karoo",
+      src: "listen-graaffreinet.mp3",
+      credit: "Real field recording at Nieu-Bethesda, Karoo: insects and night creatures in the Karoo, recorded 13 Feb 2017 by <a href=\"https://freesound.org/people/jackaTTackeditor/sounds/380749/\">jackaTTackeditor</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "saxonswitzerland": {
+      city: "saxonswitzerland", cityName: "Saxon Switzerland", place: "a cafe in Dresden",
+      src: "listen-saxonswitzerland.mp3",
+      credit: "Real field recording at a cafe in Dresden: cafe chatter and people talking, recorded 8 Apr 2023 by <a href=\"https://freesound.org/people/Garuda1982/sounds/683315/\">Garuda1982</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "dublin": {
+      city: "dublin", cityName: "Dublin", place: "Lombard Street, Dublin",
+      src: "listen-dublin.mp3",
+      credit: "Real field recording at Lombard Street, Dublin: busy junction, cars, gulls, voices and a DART train whistle, recorded 27 Sep 2023 by <a href=\"https://freesound.org/people/susdennehy/sounds/703785/\">susdennehy</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "stuttgart": {
+      city: "stuttgart", cityName: "Stuttgart", place: "Stuttgart Airport departures",
+      src: "listen-stuttgart.mp3",
+      credit: "Real field recording at Stuttgart Airport departures: check-in halls, a small cafe and the security line, recorded 20 May 2012 by <a href=\"https://archive.org/details/aporee_13641_15911\">david.nmusic@gmail.com</a>, <a href=\"https://creativecommons.org/licenses/by/3.0/\">CC BY 3.0</a>, via Radio Aporee. Excerpt trimmed and level-matched."
+    },
+    "blaubeuren": {
+      city: "blaubeuren", cityName: "Blaubeuren", place: "Ulm city centre",
+      src: "listen-blaubeuren.mp3",
+      credit: "Real field recording at Ulm city centre: crowd celebrating in the street, cars and horns, recorded 13 Jul 2014 by <a href=\"https://archive.org/details/aporee_23871_27732\">Andreas Usenbenz</a>, <a href=\"https://creativecommons.org/licenses/by/3.0/\">CC BY 3.0</a>, via Radio Aporee. Excerpt trimmed and level-matched."
+    },
+    "petra": {
+      city: "petra", cityName: "Petra", place: "the public beach, Aqaba",
+      src: "listen-petra.mp3",
+      credit: "Real field recording at the public beach, Aqaba: people at the beach in the afternoon, call to prayer in the distance, recorded 26 Feb 2023 by <a href=\"https://archive.org/details/aporee_66017_76324\">Eric Desjeux</a>, <a href=\"https://creativecommons.org/licenses/by/3.0/\">CC BY 3.0</a>, via Radio Aporee. Excerpt trimmed and level-matched."
+    },
+    "rio": {
+      city: "rio", cityName: "Christ the Redeemer", place: "a residential street, Rio de Janeiro",
+      src: "listen-rio.mp3",
+      credit: "Real field recording at a residential street, Rio de Janeiro: street traffic, people talking, dogs and children playing, recorded 19 Apr 2014 by <a href=\"https://freesound.org/people/brenofurtado/sounds/234228/\">brenofurtado</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "machupicchu": {
+      city: "machupicchu", cityName: "Machu Picchu", place: "the Inca Trail to Machu Picchu",
+      src: "listen-machupicchu.mp3",
+      credit: "Real field recording at the Inca Trail to Machu Picchu: cloud forest birds, insects and water, recorded 29 May 2019 by <a href=\"https://freesound.org/people/RTB45/sounds/473571/\">RTB45</a>, <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "chichenitza": {
+      city: "chichenitza", cityName: "Chichen Itza", place: "Chichen Itza nature reserve",
+      src: "listen-chichenitza.mp3",
+      credit: "Real field recording at Chichen Itza nature reserve: birds in the jungle around the ruins, recorded 24 May 2019 by <a href=\"https://freesound.org/people/sabine.rains/sounds/472512/\">sabine.rains</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "tajmahal": {
+      city: "tajmahal", cityName: "Taj Mahal", place: "a street near the Taj Mahal, Agra",
+      src: "listen-tajmahal.mp3",
+      credit: "Real field recording at a street near the Taj Mahal, Agra: horses, children and pedestrians near the monument, recorded 8 Feb 2015 by <a href=\"https://freesound.org/people/Alcappuccino/sounds/263627/\">Alcappuccino</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "teufelsberg": {
+      city: "teufelsberg", cityName: "Teufelsberg", place: "Teufelsberg radar station, Berlin",
+      src: "listen-teufelsberg.mp3",
+      credit: "Real field recording at Teufelsberg radar station, Berlin: wind and fabric flapping inside the abandoned station, recorded 2 Jul 2017 by <a href=\"https://freesound.org/people/dbspin/sounds/396674/\">dbspin</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "rostock": {
+      city: "rostock", cityName: "Rostock", place: "a Baltic ferry leaving Rostock harbour",
+      src: "listen-rostock.mp3",
+      credit: "Real field recording at a Baltic ferry leaving Rostock harbour: winches, mooring cables and PA safety messages on deck, recorded 14 Jul 2017 by <a href=\"https://freesound.org/people/blaukreuz/sounds/397696/\">blaukreuz</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "lausanne": {
+      city: "lausanne", cityName: "Lausanne", place: "Lausanne main station",
+      src: "listen-lausanne.mp3",
+      credit: "Real field recording at Lausanne main station: French train announcements in the station, recorded 9 Jun 2011 by <a href=\"https://archive.org/details/aporee_39803_45481\">tcharollais</a>, <a href=\"https://creativecommons.org/licenses/by/3.0/\">CC BY 3.0</a>, via Radio Aporee. Excerpt trimmed and level-matched."
+    },
+    "wroclaw": {
+      city: "wroclaw", cityName: "Wroc\u0142aw", place: "Wroclaw Market Square",
+      src: "listen-wroclaw.mp3",
+      credit: "Real field recording at Wroclaw Market Square: market square people, babble and footsteps, recorded 3 May 2013 by <a href=\"https://freesound.org/people/saphe/sounds/187379/\">saphe</a>, <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "durban": {
+      city: "durban", cityName: "Durban and uMhlanga", place: "Durban beachfront",
+      src: "listen-durban.mp3",
+      credit: "Real field recording at Durban beachfront: people swimming, lifeguard whistle and ocean, recorded 2 Dec 2025 by <a href=\"https://freesound.org/people/geoffvt/sounds/835993/\">geoffvt</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "pretoria": {
+      city: "pretoria", cityName: "Pretoria", place: "Centurion, Pretoria",
+      src: "listen-pretoria.mp3",
+      credit: "Real field recording at Centurion, Pretoria: busy street, trucks and people chatting, recorded 21 Oct 2022 by <a href=\"https://freesound.org/people/Anikadl/sounds/654229/\">Anikadl</a>, <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "kyivaviation": {
+      city: "kyivaviation", cityName: "Kyiv Aviation Museum", place: "a Podil streetcar, Kyiv",
+      src: "listen-kyivaviation.mp3",
+      credit: "Real field recording at a Podil streetcar, Kyiv: streetcar ride, stop announcements and terminal beeps, recorded 9 Jan 2025 by <a href=\"https://freesound.org/people/abymc/sounds/784587/\">abymc</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "goldengate": {
+      city: "goldengate", cityName: "Golden Gate Highlands", place: "the Central Drakensberg",
+      src: "listen-goldengate.mp3",
+      credit: "Real field recording at the Central Drakensberg: stream over rocks, birds and insects, recorded 16 Mar 2020 by <a href=\"https://freesound.org/people/PinkHouseMusic/sounds/509098/\">PinkHouseMusic</a>, <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "johannesburg": {
+      city: "johannesburg", cityName: "Johannesburg", place: "Johannesburg CBD",
+      src: "listen-johannesburg.mp3",
+      credit: "Real field recording at Johannesburg CBD: hawkers, taxis hooting and city hubbub, recorded 28 Feb 2024 by <a href=\"https://freesound.org/people/noisymichael/sounds/725158/\">noisymichael</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "franconian": {
+      city: "franconian", cityName: "Langenzenn and Rothenburg", place: "Ansbach city park, Franconia",
+      src: "listen-franconian.mp3",
+      credit: "Real field recording at Ansbach city park, Franconia: park at lunchtime with distant church bells, recorded Mar 2012 by <a href=\"https://freesound.org/people/inchadney/sounds/150233/\">inchadney</a>, <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "friedrichshafen": {
+      city: "friedrichshafen", cityName: "Friedrichshafen", place: "the Lake Constance shore at Konstanz",
+      src: "listen-friedrichshafen.mp3",
+      credit: "Real field recording at the Lake Constance shore at Konstanz: small waves over a gravel lakeshore, recorded Aug 2017 by <a href=\"https://freesound.org/people/DroneAudio/sounds/399232/\">DroneAudio</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "zavelstein": {
+      city: "zavelstein", cityName: "Zavelstein Castle", place: "a Black Forest brook near Baden-Baden",
+      src: "listen-zavelstein.mp3",
+      credit: "Real field recording at a Black Forest brook near Baden-Baden: murmuring forest brook, recorded 24 Oct 2013 by <a href=\"https://freesound.org/people/reinsamba/sounds/204195/\">reinsamba</a>, <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "shanghai": {
+      city: "shanghai", cityName: "Shanghai Bund", place: "Shanghai Cricket Market",
+      src: "listen-shanghai.mp3",
+      credit: "Real field recording at Shanghai Cricket Market: crickets chirping while masters consult and bargain, recorded 2 Jun 2013 by <a href=\"https://freesound.org/people/RTB45/sounds/190526/\">RTB45</a>, <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "iguazu": {
+      city: "iguazu", cityName: "Iguazu Falls", place: "Iguazu Falls",
+      src: "listen-iguazu.mp3",
+      credit: "Real field recording at Iguazu Falls: waterfall and rainforest atmosphere, recorded 11 Jan 2025 by <a href=\"https://freesound.org/people/Soundrack/sounds/784798/\">Soundrack</a>, <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "cambridge": {
+      city: "cambridge", cityName: "Cambridge: Pembroke College", place: "a Cambridge pub",
+      src: "listen-cambridge.mp3",
+      credit: "Real field recording at a Cambridge pub: pub chatter and crowd ambience, recorded 11 Jan 2017 by <a href=\"https://freesound.org/people/domasmo/sounds/376456/\">domasmo</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "zanzibar": {
+      city: "zanzibar", cityName: "Zanzibar Stone Town", place: "Zanzibar town streets",
+      src: "listen-zanzibar.mp3",
+      credit: "Real field recording at Zanzibar town streets: call to prayer, children, bicycle bells and footsteps, recorded 29 May 2018 by <a href=\"https://freesound.org/people/urbanson4/sounds/431408/\">urbanson4</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "ulm": {
+      city: "ulm", cityName: "Ulm Minster", place: "central Ulm",
+      src: "listen-ulm.mp3",
+      credit: "Real field recording at central Ulm: crowd celebrating in the street, cars and horns, recorded 13 Jul 2014 by <a href=\"https://archive.org/details/aporee_23871_27732\">Andreas Usenbenz</a>, <a href=\"https://creativecommons.org/licenses/by/3.0/\">CC BY 3.0</a>, via Radio Aporee. Excerpt trimmed and level-matched."
+    },
+    "nagoyagardens": {
+      city: "nagoyagardens", cityName: "Nagoya Castle Gardens", place: "Osaka Castle gate",
+      src: "listen-nagoyagardens.mp3",
+      credit: "Real field recording at Osaka Castle gate: castle gate ambience with bicycles passing, recorded 6 Sep 2011 by <a href=\"https://freesound.org/people/nahmandub/sounds/128010/\">nahmandub</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "moultonfalls": {
+      city: "moultonfalls", cityName: "Moulton Falls Tunnels", place: "Falls Creek Falls, Washington",
+      src: "listen-moultonfalls.mp3",
+      credit: "Real field recording at Falls Creek Falls, Washington: waterfall and creek in rocky forest, recorded 12 Apr 2013 by <a href=\"https://freesound.org/people/tim.kahn/sounds/184731/\">tim.kahn</a>, <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
+    "georgechurch": {
+      city: "georgechurch", cityName: "Moederkerk, George", place: "Knysna forest, Garden Route",
+      src: "listen-georgechurch.mp3",
+      credit: "Real field recording at Knysna forest, Garden Route: early morning forest birds near George, recorded 17 Nov 2015 by <a href=\"https://freesound.org/people/hedgehog1/sounds/328915/\">hedgehog1</a>, <a href=\"https://creativecommons.org/publicdomain/zero/1.0/\">CC0 1.0</a>, via Freesound. Excerpt trimmed and level-matched."
+    },
   };
   var QUIET = 0.38; /* gain when the recording is not from this exact stop */
   var btn = document.getElementById("listenBtn");
@@ -18950,25 +19100,21 @@ var ListenHere = (function(){
   var buffers = {}, bufferPromises = {};
   var baseYaw = 0, errorUntil = 0;
 
-  function cityTrack(cid){
-    for (var k in TRACKS) if (TRACKS[k].city === cid) return TRACKS[k];
-    return null;
-  }
+  function cityTrack(cid){ return TRACKS[cid] || null; }
   /* What should be sounding at the current stop, if anything. */
   function desired(){
     if (typeof city === "undefined" || !city || !city.stops || !city.stops[stopIdx]) return null;
-    var exact = TRACKS[city.id + "|" + city.stops[stopIdx].name];
-    if (exact) return { track: exact, exact: true, carried: false, gain: 1 };
     var near = cityTrack(city.id);
+    if (near && near.exactStop === city.stops[stopIdx].name)
+      return { track: near, exact: true, carried: false, gain: 1 };
     if (near) return { track: near, exact: false, carried: false, gain: QUIET };
     if (enabled && deck) return { track: deck.track, exact: false, carried: true, gain: QUIET };
     return null;
   }
   function creditFor(cid, name){
-    var exact = TRACKS[cid + "|" + name];
-    if (exact) return exact.credit;
     var near = cityTrack(cid);
-    if (near) return "Recording from " + near.place + " in this city, played quieter at this stop: " + near.credit;
+    if (near && near.exactStop === name) return near.credit;
+    if (near) return "Recording from " + near.place + ", played quieter at this stop: " + near.credit;
     if (enabled && deck && typeof city !== "undefined" && city && cid === city.id)
       return "Carried over from " + deck.track.place + ", " + deck.track.cityName + ", played quieter here: " + deck.track.credit;
     return "";
@@ -18992,7 +19138,7 @@ var ListenHere = (function(){
       btn.textContent = "\u25b6 " + (des && des.exact ? "Listen here" : "Listen \u00b7 " + place);
       btn.title = des && des.exact
         ? "Hear a real recording from this stop. It follows you as you walk."
-        : "Hear the real recording from " + place + " in this city, played quieter here. It follows you as you walk.";
+        : "Hear the real recording from " + place + ", played quieter here. It follows you as you walk.";
     }
     btn.setAttribute("aria-label", btn.title);
   }
