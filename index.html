@@ -36072,6 +36072,943 @@ timeSlider.addEventListener("input", function(){
     }
   });
 })();
+
+/* ============================================================
+   Atlas Explorer VR (WebXR immersive-vr, no libraries).
+   Layer 1: stand in the panorama. Layer 2: globe in hands.
+   Layer 3: gallery rooms. Buttons appear only when the device
+   reports immersive-vr support; flat experience is unchanged.
+   George has no headset (Dec 20, 2026): correctness rests on
+   the math tests in continents-build/vr-tests.mjs, code review,
+   and Copilot audit. Feel is unverified.
+   ============================================================ */
+(function(){
+"use strict";
+
+/*VR-MATH-BEGIN*/
+function vrYawPitchToVec(yawDeg, pitchDeg){
+  var y = yawDeg * Math.PI / 180, p = pitchDeg * Math.PI / 180;
+  return [Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)];
+}
+function vrLatLonToVec(latDeg, lonDeg){
+  /* Same equirect convention as the panorama shader:
+     u = atan2(x, -z) / 2PI + 0.5, so lon 0 faces -Z, lon +90 faces +X. */
+  return vrYawPitchToVec(lonDeg, latDeg);
+}
+function vrDot(a, b){ return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+function vrCross(a, b){
+  return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+}
+function vrNorm(a){
+  var l = Math.sqrt(vrDot(a, a));
+  return l > 0 ? [a[0]/l, a[1]/l, a[2]/l] : [0, 0, 0];
+}
+function vrSub(a, b){ return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+function vrAdd(a, b){ return [a[0]+b[0], a[1]+b[1], a[2]+b[2]]; }
+function vrScale(a, s){ return [a[0]*s, a[1]*s, a[2]*s]; }
+/* Ray vs sphere. Returns nearest positive t, or -1. */
+function vrRaySphere(origin, dir, center, radius){
+  var oc = vrSub(origin, center);
+  var b = vrDot(oc, dir);
+  var c = vrDot(oc, oc) - radius * radius;
+  var disc = b * b - c;
+  if (disc < 0) return -1;
+  var sq = Math.sqrt(disc);
+  var t = -b - sq;
+  if (t > 0) return t;
+  t = -b + sq;
+  return t > 0 ? t : -1;
+}
+/* Ray vs oriented quad. right/up are unit axes, halfW/halfH extents.
+   Returns {t, u, v} with u,v in 0..1 (v measured downward), or null. */
+function vrRayQuad(origin, dir, center, right, up, halfW, halfH){
+  var n = vrCross(right, up);
+  var denom = vrDot(dir, n);
+  if (Math.abs(denom) < 1e-9) return null;
+  var t = vrDot(vrSub(center, origin), n) / denom;
+  if (t <= 0) return null;
+  var hit = vrAdd(origin, vrScale(dir, t));
+  var rel = vrSub(hit, center);
+  var x = vrDot(rel, right), y = vrDot(rel, up);
+  if (Math.abs(x) > halfW || Math.abs(y) > halfH) return null;
+  return { t: t, u: x / (2 * halfW) + 0.5, v: 0.5 - y / (2 * halfH) };
+}
+/* Billboard basis facing the viewer: right/up for a marker at pos. */
+function vrBillboardBasis(pos, viewerPos){
+  var toViewer = vrNorm(vrSub(viewerPos, pos));
+  var right = vrCross([0, 1, 0], toViewer);
+  if (vrDot(right, right) < 1e-8) right = [1, 0, 0];
+  right = vrNorm(right);
+  var up = vrCross(toViewer, right);
+  return { right: right, up: up, normal: toViewer };
+}
+/* Column-major 4x4 helpers (WebGL/XR convention). */
+function vrMatIdentity(){
+  return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+}
+function vrMatMultiply(a, b){ /* returns a * b */
+  var o = new Float32Array(16);
+  for (var col = 0; col < 4; col++){
+    for (var row = 0; row < 4; row++){
+      var s = 0;
+      for (var k = 0; k < 4; k++) s += a[k*4+row] * b[col*4+k];
+      o[col*4+row] = s;
+    }
+  }
+  return o;
+}
+function vrMatTranslation(x, y, z){
+  var m = vrMatIdentity(); m[12] = x; m[13] = y; m[14] = z; return m;
+}
+function vrMatScale(s){
+  var m = vrMatIdentity(); m[0] = s; m[5] = s; m[10] = s; return m;
+}
+function vrMatRotY(rad){
+  var c = Math.cos(rad), s = Math.sin(rad), m = vrMatIdentity();
+  m[0] = c; m[2] = -s; m[8] = s; m[10] = c; return m;
+}
+function vrMatRotX(rad){
+  var c = Math.cos(rad), s = Math.sin(rad), m = vrMatIdentity();
+  m[5] = c; m[6] = s; m[9] = -s; m[10] = c; return m;
+}
+function vrMatFromBasis(center, right, up, normal, halfW, halfH){
+  /* Unit quad (-1..1) mapped onto center/right/up, scaled by half extents. */
+  var m = vrMatIdentity();
+  m[0] = right[0]*halfW;  m[1] = right[1]*halfW;  m[2] = right[2]*halfW;
+  m[4] = up[0]*halfH;     m[5] = up[1]*halfH;     m[6] = up[2]*halfH;
+  m[8] = normal[0];       m[9] = normal[1];       m[10] = normal[2];
+  m[12] = center[0];      m[13] = center[1];      m[14] = center[2];
+  return m;
+}
+function vrTransformPoint(m, p){
+  return [
+    m[0]*p[0] + m[4]*p[1] + m[8]*p[2] + m[12],
+    m[1]*p[0] + m[5]*p[1] + m[9]*p[2] + m[13],
+    m[2]*p[0] + m[6]*p[1] + m[10]*p[2] + m[14]
+  ];
+}
+function vrTransformDir(m, d){
+  return vrNorm([
+    m[0]*d[0] + m[4]*d[1] + m[8]*d[2],
+    m[1]*d[0] + m[5]*d[1] + m[9]*d[2],
+    m[2]*d[0] + m[6]*d[1] + m[10]*d[2]
+  ]);
+}
+/* Controller ray from an XR pose matrix: origin at translation,
+   forward is -Z of the target ray space. */
+function vrRayFromMatrix(m){
+  return {
+    origin: [m[12], m[13], m[14]],
+    dir: vrNorm([-m[8], -m[9], -m[10]])
+  };
+}
+/* Angle between two unit vectors, radians. */
+function vrAngleBetween(a, b){
+  var d = Math.max(-1, Math.min(1, vrDot(a, b)));
+  return Math.acos(d);
+}
+/*VR-MATH-END*/
+
+var VR_EARTH_TEX = "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Land_ocean_ice_cloud_hires.jpg/1920px-Land_ocean_ice_cloud_hires.jpg";
+
+var vr = {
+  session: null, gl: null, canvas: null, layer: null, refSpace: null,
+  mode: null,            /* "pano" | "globe" | "gallery" */
+  prog: null, uni: {}, buffers: {},
+  panoTex: null, panoReady: false, panoError: false,
+  earthTex: null, earthReady: false,
+  galleryTex: [], galleryReady: [],
+  panelTex: null, panelCanvas: null, panelCtx: null,
+  panel: null,           /* {fact, photoIdx, center, right, up, normal} */
+  message: null,         /* {title, text, center, right, up, normal} */
+  fade: 0, fadeTarget: 0, pendingAction: null,
+  globeRotY: 2.88, globeRotX: 0.42, globeCenter: [0, 1.45, -1.35], globeR: 0.5,
+  drag: null,            /* {source, lastDir, moved} */
+  stickCooldown: 0,
+  enteredFrom: null,     /* "picker" | "walk" */
+  dirtyFlat: false,      /* VR changed city/stop; flat view must resync */
+  headPos: [0, 1.6, 0], headFwd: [0, 0, -1],
+  textures: []
+};
+
+function vrSupported(cb){
+  if (!navigator.xr || !navigator.xr.isSessionSupported){ cb(false); return; }
+  navigator.xr.isSessionSupported("immersive-vr").then(cb, function(){ cb(false); });
+}
+
+/* ---------- DOM buttons, hidden unless VR is supported ---------- */
+function vrMakeButtons(){
+  var style = document.createElement("style");
+  style.textContent =
+    "#vrBtnWalk,#vrBtnPicker{display:none}" +
+    "#vrBtnPicker{margin:10px auto 0;padding:12px 22px;border-radius:999px;" +
+    "border:1px solid rgba(216,169,78,.7);background:rgba(216,169,78,.16);" +
+    "color:#f3e2b3;font:inherit;font-weight:600;cursor:pointer;" +
+    "-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}";
+  document.head.appendChild(style);
+
+  var walkBtn = document.createElement("button");
+  walkBtn.className = "hud-btn"; walkBtn.id = "vrBtnWalk"; walkBtn.type = "button";
+  walkBtn.textContent = "VR";
+  walkBtn.setAttribute("aria-label", "Enter virtual reality");
+  var hudTop = document.querySelector(".hud-top");
+  var creditsBtn = document.getElementById("creditsBtn");
+  if (hudTop && creditsBtn) hudTop.insertBefore(walkBtn, creditsBtn);
+  walkBtn.addEventListener("click", function(){ vrEnter(city && city.gallery ? "gallery" : "pano", "walk"); });
+
+  var pickerBtn = document.createElement("button");
+  pickerBtn.id = "vrBtnPicker"; pickerBtn.type = "button";
+  pickerBtn.textContent = "Explore in VR";
+  var addBtn = document.getElementById("addPlaceBtn");
+  if (addBtn && addBtn.parentNode) addBtn.parentNode.insertBefore(pickerBtn, addBtn.nextSibling);
+  pickerBtn.addEventListener("click", function(){ vrEnter("globe", "picker"); });
+
+  vrSupported(function(ok){
+    if (!ok) return; /* phone/desktop unchanged: buttons stay hidden */
+    walkBtn.style.display = "";
+    walkBtn.style.removeProperty("display");
+    pickerBtn.style.display = "block";
+    /* walk button visibility follows the walk HUD; force inline-block */
+    walkBtn.style.display = "inline-flex";
+  });
+  vr.walkBtn = walkBtn; vr.pickerBtn = pickerBtn;
+}
+
+/* ---------- GL setup ---------- */
+function vrShader(gl, type, src){
+  var s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+    throw new Error("VR shader: " + gl.getShaderInfoLog(s));
+  return s;
+}
+function vrInitGL(){
+  if (vr.gl) return true;
+  vr.canvas = document.createElement("canvas");
+  var gl = vr.canvas.getContext("webgl2", { xrCompatible: true, antialias: true }) ||
+           vr.canvas.getContext("webgl", { xrCompatible: true, antialias: true });
+  if (!gl) return false;
+  vr.gl = gl;
+  var vs = [
+    "attribute vec3 pos; attribute vec2 uv;",
+    "uniform mat4 proj; uniform mat4 view; uniform mat4 model;",
+    "varying vec2 vUv; varying vec3 vWorld;",
+    "void main(){ vUv = uv;",
+    "  vec4 w = model * vec4(pos, 1.0); vWorld = w.xyz;",
+    "  gl_Position = proj * view * w; }"
+  ].join("\n");
+  var fs = [
+    "precision highp float;",
+    "varying vec2 vUv; varying vec3 vWorld;",
+    "uniform sampler2D tex; uniform vec4 tint; uniform float useTex;",
+    "uniform float fade;",
+    "void main(){",
+    "  vec4 c = tint;",
+    "  if (useTex > 0.5) c = texture2D(tex, vUv) * tint;",
+    "  gl_FragColor = vec4(c.rgb * (1.0 - fade), c.a); }"
+  ].join("\n");
+  var prog = gl.createProgram();
+  gl.attachShader(prog, vrShader(gl, gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, vrShader(gl, gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS))
+    throw new Error("VR program: " + gl.getProgramInfoLog(prog));
+  vr.prog = prog;
+  ["proj","view","model","tex","tint","useTex","fade"].forEach(function(n){
+    vr.uni[n] = gl.getUniformLocation(prog, n);
+  });
+  vr.attribPos = gl.getAttribLocation(prog, "pos");
+  vr.attribUv = gl.getAttribLocation(prog, "uv");
+
+  /* Unit sphere with equirect UVs matching the flat shader convention. */
+  var segU = 48, segV = 32, verts = [], idx = [];
+  for (var j = 0; j <= segV; j++){
+    var lat = 90 - 180 * j / segV;
+    for (var i = 0; i <= segU; i++){
+      var lon = -180 + 360 * i / segU;
+      var v = vrLatLonToVec(lat, lon);
+      verts.push(v[0], v[1], v[2], i / segU, j / segV);
+    }
+  }
+  for (var jj = 0; jj < segV; jj++){
+    for (var ii = 0; ii < segU; ii++){
+      var a = jj * (segU + 1) + ii, b = a + segU + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  vr.buffers.sphere = vrMakeBuffer(gl, verts, idx);
+  /* Unit quad in XY, uv v downward for canvas/photo textures. */
+  vr.buffers.quad = vrMakeBuffer(gl,
+    [-1,-1,0, 0,1,  1,-1,0, 1,1,  -1,1,0, 0,0,  1,1,0, 1,0],
+    [0,1,2, 1,3,2]);
+  /* Thin ray line as a stretched quad is overkill; use line strip buffer. */
+  var lb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, lb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0,0,0,0, 0,0,-1,0,0]), gl.DYNAMIC_DRAW);
+  vr.buffers.ray = lb;
+  return true;
+}
+function vrMakeBuffer(gl, verts, idx){
+  var vb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+  var ib = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  return { vb: vb, ib: ib, count: idx.length };
+}
+function vrBindBuffer(buf){
+  var gl = vr.gl;
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.vb);
+  gl.enableVertexAttribArray(vr.attribPos);
+  gl.enableVertexAttribArray(vr.attribUv);
+  gl.vertexAttribPointer(vr.attribPos, 3, gl.FLOAT, false, 20, 0);
+  gl.vertexAttribPointer(vr.attribUv, 2, gl.FLOAT, false, 20, 12);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.ib);
+}
+function vrNewTexture(){
+  var gl = vr.gl, tx = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tx);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+    new Uint8Array([16, 20, 28, 255]));
+  vr.textures.push(tx);
+  return tx;
+}
+function vrUploadImage(tx, img){
+  var gl = vr.gl;
+  gl.bindTexture(gl.TEXTURE_2D, tx);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  try {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+  } catch(e){
+    /* Oversize for this GPU: downscale through a canvas. */
+    var max = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+    var sc = Math.min(max / img.naturalWidth, max / img.naturalHeight, 1);
+    var cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.floor(img.naturalWidth * sc));
+    cv.height = Math.max(1, Math.floor(img.naturalHeight * sc));
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, cv);
+  }
+}
+function vrLoadTexture(url, tx, onOk, onErr){
+  /* Reuse the flat loader: CORS anonymous, full-res variant, cache. */
+  loadImage(url).then(function(img){
+    if (!vr.gl) return;
+    vrUploadImage(tx, img);
+    if (onOk) onOk();
+  }).catch(function(){ if (onErr) onErr(); });
+}
+
+/* ---------- Scene state ---------- */
+function vrCurrentStop(){ return city && city.stops ? city.stops[stopIdx] : null; }
+function vrSetMode(mode){
+  vr.mode = mode;
+  vr.panel = null; vr.message = null;
+  if (mode === "pano") vrLoadPano();
+  else if (mode === "globe") vrLoadEarth();
+  else if (mode === "gallery") vrLoadGallery();
+}
+function vrLoadPano(){
+  var stop = vrCurrentStop();
+  vr.panoReady = false; vr.panoError = false;
+  if (!vr.panoTex) vr.panoTex = vrNewTexture();
+  if (!stop){ vr.panoError = true; return; }
+  vrLoadTexture(stop.img, vr.panoTex,
+    function(){ vr.panoReady = true; },
+    function(){
+      vr.panoError = true;
+      vrShowMessage("That view could not load",
+        "The panorama for " + stop.name + " failed to load. " +
+        "Squeeze for the next stop, or exit VR and try again.");
+    });
+}
+function vrLoadEarth(){
+  if (vr.earthReady) return;
+  if (!vr.earthTex) vr.earthTex = vrNewTexture();
+  vrLoadTexture(VR_EARTH_TEX, vr.earthTex,
+    function(){ vr.earthReady = true; },
+    function(){ vrShowMessage("Earth texture failed to load",
+      "The globe is still here and its pins still work."); });
+}
+function vrLoadGallery(){
+  vr.galleryTex = []; vr.galleryReady = [];
+  if (!city) return;
+  city.stops.forEach(function(stop, i){
+    var tx = vrNewTexture();
+    vr.galleryTex.push(tx); vr.galleryReady.push(false);
+    vrLoadTexture(stop.img, tx,
+      function(){ vr.galleryReady[i] = true; },
+      function(){
+        vrShowMessage("A photograph could not load",
+          stop.name + " failed to load. The other walls still work.");
+      });
+  });
+}
+function vrFadeTo(action){
+  vr.pendingAction = action;
+  vr.fadeTarget = 1;
+}
+
+/* ---------- Panel (fact card / message) ---------- */
+function vrPanelPose(){
+  var center = vrAdd(vr.headPos, vrScale(vr.headFwd, 1.7));
+  center[1] = Math.max(0.9, Math.min(1.9, center[1]));
+  var basis = vrBillboardBasis(center, vr.headPos);
+  return { center: center, right: basis.right, up: [0, 1, 0], normal: basis.normal };
+}
+function vrWrapText(ctx, text, x, y, maxW, lineH, maxLines){
+  var words = String(text || "").split(/\s+/), line = "", lines = 0;
+  for (var i = 0; i < words.length; i++){
+    var test = line ? line + " " + words[i] : words[i];
+    if (ctx.measureText(test).width > maxW && line){
+      ctx.fillText(line, x, y); y += lineH; lines++;
+      if (lines >= maxLines) return y;
+      line = words[i];
+    } else line = test;
+  }
+  if (line && lines < maxLines){ ctx.fillText(line, x, y); y += lineH; }
+  return y;
+}
+function vrDrawPanel(){
+  if (!vr.panelCanvas){
+    vr.panelCanvas = document.createElement("canvas");
+    vr.panelCanvas.width = 1024; vr.panelCanvas.height = 640;
+    vr.panelCtx = vr.panelCanvas.getContext("2d");
+    vr.panelTex = vrNewTexture();
+  }
+  var ctx = vr.panelCtx, W = 1024, H = 640;
+  ctx.fillStyle = "rgba(14,16,22,0.96)"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(216,169,78,0.9)"; ctx.lineWidth = 4;
+  ctx.strokeRect(4, 4, W - 8, H - 8);
+  /* Close corner, top right. */
+  ctx.fillStyle = "#d8a94e"; ctx.font = "bold 44px sans-serif";
+  ctx.textAlign = "center"; ctx.fillText("\u00d7", W - 44, 58);
+  ctx.textAlign = "left";
+  var title, body, foot;
+  if (vr.message){
+    title = vr.message.title; body = vr.message.text;
+    foot = "Select the \u00d7 or squeeze to close";
+  } else if (vr.panel){
+    title = vr.panel.fact.title; body = vr.panel.fact.text;
+    var eras = vr.panel.fact.eras || [];
+    foot = eras.length
+      ? "Photo " + (vr.panel.photoIdx + 1) + " of " + eras.length +
+        " \u00b7 select panel for next photo \u00b7 squeeze closes"
+      : "Squeeze to close";
+  } else return;
+  ctx.fillStyle = "#f3e2b3"; ctx.font = "bold 46px sans-serif";
+  var y = vrWrapText(ctx, title, 44, 78, W - 150, 54, 2);
+  ctx.fillStyle = "#e8e4da"; ctx.font = "34px sans-serif";
+  y = vrWrapText(ctx, body, 44, y + 22, W - 88, 44, 7);
+  ctx.fillStyle = "#b9b2a2"; ctx.font = "26px sans-serif";
+  ctx.fillText(foot, 44, H - 34);
+  var gl = vr.gl;
+  gl.bindTexture(gl.TEXTURE_2D, vr.panelTex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vr.panelCanvas);
+  /* Era photo strip, drawn async over the lower panel area. */
+  if (vr.panel && vr.panel.fact.eras && vr.panel.fact.eras.length){
+    var era = vr.panel.fact.eras[vr.panel.photoIdx % vr.panel.fact.eras.length];
+    var panelRef = vr.panel, idxRef = vr.panel.photoIdx;
+    loadImage(era.img).then(function(img){
+      if (vr.panel !== panelRef || vr.panel.photoIdx !== idxRef) return;
+      var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      if (!iw || !ih) return;
+      var boxW = 460, boxH = 250, bx = W - boxW - 44, by = H - boxH - 76;
+      var sc = Math.max(boxW / iw, boxH / ih);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(bx, by, boxW, boxH); ctx.clip();
+      ctx.drawImage(img, bx + (boxW - iw * sc) / 2, by + (boxH - ih * sc) / 2,
+        iw * sc, ih * sc);
+      ctx.restore();
+      ctx.fillStyle = "rgba(10,12,16,0.82)"; ctx.fillRect(bx, by + boxH - 40, boxW, 40);
+      ctx.fillStyle = "#e8e4da"; ctx.font = "24px sans-serif";
+      var cap = (era.era ? era.era + " \u00b7 " : "") + (era.caption || "");
+      ctx.fillText(cap.slice(0, 52), bx + 12, by + boxH - 12);
+      gl.bindTexture(gl.TEXTURE_2D, vr.panelTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, vr.panelCanvas);
+    }).catch(function(){});
+  }
+}
+function vrOpenFact(fact){
+  vr.message = null;
+  var pose = vrPanelPose();
+  vr.panel = { fact: fact, photoIdx: 0, center: pose.center,
+               right: pose.right, up: pose.up, normal: pose.normal };
+  vrDrawPanel();
+  /* Narration, same clip mapping as flat; Listen Here ducks under it. */
+  try {
+    stopNarration();
+    toggleNarration(fact);
+  } catch(e){}
+}
+function vrShowMessage(title, text){
+  var pose = vrPanelPose();
+  vr.message = { title: title, text: text, center: pose.center,
+                 right: pose.right, up: pose.up, normal: pose.normal };
+  vrDrawPanel();
+}
+function vrClosePanel(){
+  vr.panel = null; vr.message = null;
+  try { stopNarration(); } catch(e){}
+}
+function vrActivePanel(){ return vr.panel || vr.message; }
+
+/* ---------- Navigation inside VR ---------- */
+function vrGoStop(delta){
+  if (!city || !city.stops || !city.stops.length) return;
+  var next = stopIdx + delta;
+  var targetCity = city, targetIdx = next;
+  if (next < 0 || next >= city.stops.length){
+    var adj = adjacentCity(delta > 0 ? 1 : -1);
+    if (!adj) return;
+    targetCity = adj;
+    targetIdx = delta > 0 ? 0 : adj.stops.length - 1;
+  }
+  vrFadeTo(function(){
+    city = targetCity; stopIdx = targetIdx;
+    vr.dirtyFlat = true;
+    vrClosePanel();
+    cwMarkVisited(city.id);
+    try { ListenHere.refresh(); } catch(e){}
+    vrSetMode(city.gallery ? "gallery" : "pano");
+  });
+}
+function vrEnterPlace(c){
+  vrFadeTo(function(){
+    city = c; stopIdx = 0;
+    vr.dirtyFlat = true;
+    vrClosePanel();
+    cwMarkVisited(c.id);
+    try { ListenHere.refresh(); } catch(e){}
+    vrSetMode(c.gallery ? "gallery" : "pano");
+  });
+}
+
+/* ---------- Hit testing ---------- */
+function vrPinWorldPos(fact){
+  var stop = vrCurrentStop();
+  var heading = stop ? (stop.heading || 0) : 0;
+  var v = vrYawPitchToVec(fact.yaw || 0, fact.pitch || 0);
+  var m = vrMatRotY(heading * Math.PI / 180);
+  return vrScale(vrTransformDir(m, v), 9);
+}
+function vrGlobePinPos(c){
+  var v = vrLatLonToVec(c.lat, c.lon);
+  var m = vrMatMultiply(vrMatRotY(vr.globeRotY), vrMatRotX(vr.globeRotX));
+  return vrAdd(vr.globeCenter, vrScale(vrTransformDir(m, v), vr.globeR * 1.02));
+}
+function vrGalleryWall(i){
+  /* Four walls around the viewer, photo quad + fact markers below. */
+  var yaw = i * Math.PI / 2;
+  var normal = [Math.sin(yaw), 0, -Math.cos(yaw)]; /* toward viewer at origin */
+  var center = vrScale(normal, -3.2); center[1] = 1.6;
+  var right = vrNorm(vrCross([0, 1, 0], normal));
+  return { center: center, right: right, up: [0, 1, 0], normal: normal,
+           halfW: 1.5, halfH: 1.0 };
+}
+function vrHandleSelect(ray){
+  /* Panel first. */
+  var panel = vrActivePanel();
+  if (panel){
+    var hit = vrRayQuad(ray.origin, ray.dir, panel.center, panel.right,
+      panel.up, 0.85, 0.53);
+    if (hit){
+      if (hit.u > 0.88 && hit.v < 0.16){ vrClosePanel(); return; }
+      if (vr.panel && vr.panel.fact.eras && vr.panel.fact.eras.length){
+        vr.panel.photoIdx =
+          (vr.panel.photoIdx + 1) % vr.panel.fact.eras.length;
+        vrDrawPanel();
+      }
+      return;
+    }
+  }
+  if (vr.mode === "pano"){
+    var stop = vrCurrentStop();
+    var facts = (stop && stop.facts) || [];
+    var best = null, bestAng = 0.09; /* ~5 degrees grab radius */
+    facts.forEach(function(f){
+      if (f.yaw === undefined) return;
+      var pos = vrPinWorldPos(f);
+      pos = [pos[0]+vr.headPos[0], pos[1]+vr.headPos[1], pos[2]+vr.headPos[2]];
+      var toPin = vrNorm(vrSub(pos, ray.origin));
+      var ang = vrAngleBetween(ray.dir, toPin);
+      if (ang < bestAng){ bestAng = ang; best = f; }
+    });
+    if (best){ vrOpenFact(best); return; }
+    vrGoStop(1); /* empty ground/sky: walk on */
+  } else if (vr.mode === "globe"){
+    var bestC = null, bestA = 0.07;
+    CITIES.forEach(function(c){
+      if (c.lat === undefined || c.lon === undefined || c.soon) return;
+      var pos = vrGlobePinPos(c);
+      /* Only pins on the facing hemisphere. */
+      var out = vrNorm(vrSub(pos, vr.globeCenter));
+      var toViewer = vrNorm(vrSub(ray.origin, vr.globeCenter));
+      if (vrDot(out, toViewer) < 0.12) return;
+      var ang = vrAngleBetween(ray.dir, vrNorm(vrSub(pos, ray.origin)));
+      if (ang < bestA){ bestA = ang; bestC = c; }
+    });
+    if (bestC) vrEnterPlace(bestC);
+    /* empty select on globe: nothing, per spec */
+  } else if (vr.mode === "gallery"){
+    if (!city) return;
+    for (var i = 0; i < city.stops.length && i < 4; i++){
+      var wall = vrGalleryWall(i);
+      var facts2 = city.stops[i].facts || [];
+      for (var j = 0; j < facts2.length; j++){
+        var mx = facts2.length === 1 ? 0 :
+          -0.9 + 1.8 * j / (facts2.length - 1);
+        var mCenter = vrAdd(wall.center,
+          vrAdd(vrScale(wall.right, mx), [0, -1.35, 0]));
+        var ang2 = vrAngleBetween(ray.dir,
+          vrNorm(vrSub(mCenter, ray.origin)));
+        if (ang2 < 0.07){
+          stopIdx = i; vr.dirtyFlat = true;
+          try { ListenHere.refresh(); } catch(e){}
+          vrOpenFact(facts2[j]);
+          return;
+        }
+      }
+      var whit = vrRayQuad(ray.origin, ray.dir, wall.center, wall.right,
+        wall.up, wall.halfW, wall.halfH);
+      if (whit){
+        stopIdx = i; vr.dirtyFlat = true;
+        try { ListenHere.refresh(); } catch(e){}
+        if (facts2.length) vrOpenFact(facts2[0]);
+        return;
+      }
+    }
+  }
+}
+
+/* ---------- Session ---------- */
+function vrEnter(mode, from){
+  if (vr.session) return;
+  if (!vrInitGL()){
+    alert("This device could not start the VR view.");
+    return;
+  }
+  vr.enteredFrom = from;
+  vr.dirtyFlat = false;
+  var opts = { optionalFeatures: ["local-floor"] };
+  navigator.xr.requestSession("immersive-vr", opts).then(function(session){
+    vr.session = session;
+    var gl = vr.gl;
+    function bindLayer(){
+      vr.layer = new XRWebGLLayer(session, gl);
+      session.updateRenderState({ baseLayer: vr.layer });
+      var spaceReq = session.requestReferenceSpace("local-floor")
+        .catch(function(){ return session.requestReferenceSpace("local"); });
+      return spaceReq.then(function(space){
+        vr.refSpace = space;
+        vrSetMode(mode);
+        session.requestAnimationFrame(vrFrame);
+      });
+    }
+    if (gl.makeXRCompatible){
+      gl.makeXRCompatible().then(bindLayer).catch(function(e){
+        vrShowFlatError(e);
+        session.end().catch(function(){});
+      });
+    } else bindLayer();
+
+    session.addEventListener("end", vrOnSessionEnd);
+    session.addEventListener("selectstart", function(ev){
+      var ray = vrEventRay(ev);
+      if (!ray) return;
+      vr.drag = { source: ev.inputSource, lastDir: ray.dir, moved: 0 };
+    });
+    session.addEventListener("select", function(ev){
+      var ray = vrEventRay(ev);
+      if (!ray) return;
+      if (vr.mode === "globe" && vr.drag && vr.drag.moved > 0.02){
+        vr.drag = null; return; /* that was a globe drag, not a tap */
+      }
+      vrHandleSelect(ray);
+    });
+    session.addEventListener("selectend", function(){ vr.drag = null; });
+    session.addEventListener("squeezestart", function(){
+      if (vrActivePanel()) vrClosePanel();
+      else if (vr.mode === "pano" || vr.mode === "gallery") vrGoStop(-1);
+    });
+  }).catch(function(e){ vrShowFlatError(e); });
+}
+function vrShowFlatError(e){
+  /* Honest flat fallback message; never leave a dead button press silent. */
+  var msg = "VR could not start on this device" +
+    (e && e.message ? ": " + e.message : ".");
+  if (typeof showLoading === "function" && city){
+    showLoading(true, msg + " Tap here to go back.");
+    loadingEl.onclick = function(){
+      loadingEl.onclick = null; showLoading(false);
+    };
+  } else {
+    alert(msg);
+  }
+}
+function vrEventRay(ev){
+  try {
+    var pose = ev.frame.getPose(ev.inputSource.targetRaySpace, vr.refSpace);
+    if (!pose) return null;
+    return vrRayFromMatrix(pose.transform.matrix);
+  } catch(e){ return null; }
+}
+function vrOnSessionEnd(){
+  vr.session = null; vr.layer = null; vr.refSpace = null;
+  vr.drag = null; vr.fade = 0; vr.fadeTarget = 0; vr.pendingAction = null;
+  vrClosePanel();
+  /* Return to flat at the same place/stop VR left us. */
+  if (vr.dirtyFlat && city){
+    enterCity(city, stopIdx);
+  } else if (vr.enteredFrom === "picker"){
+    pickerEl.style.display = "block";
+    walkEl.style.display = "none";
+    if (globeViewEl.style.display !== "none" && window.cwGlobe) Globe.start();
+  }
+  vr.mode = null;
+}
+
+/* ---------- Render ---------- */
+function vrDraw(buf, model, tex, tint, useTex, proj, view){
+  var gl = vr.gl;
+  vrBindBuffer(buf);
+  gl.uniformMatrix4fv(vr.uni.proj, false, proj);
+  gl.uniformMatrix4fv(vr.uni.view, false, view);
+  gl.uniformMatrix4fv(vr.uni.model, false, model);
+  gl.uniform4fv(vr.uni.tint, tint);
+  gl.uniform1f(vr.uni.useTex, useTex ? 1 : 0);
+  gl.uniform1f(vr.uni.fade, vr.fade);
+  if (tex){
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(vr.uni.tex, 0);
+  }
+  gl.drawElements(gl.TRIANGLES, buf.count, gl.UNSIGNED_SHORT, 0);
+}
+function vrDrawMarker(pos, size, color, proj, view){
+  var basis = vrBillboardBasis(pos, vr.headPos);
+  var model = vrMatFromBasis(pos, basis.right, basis.up, basis.normal,
+    size, size);
+  vrDraw(vr.buffers.quad, model, null, color, false, proj, view);
+}
+function vrFrame(time, frame){
+  var session = vr.session;
+  if (!session) return;
+  session.requestAnimationFrame(vrFrame);
+  var pose = frame.getViewerPose(vr.refSpace);
+  if (!pose) return;
+  var gl = vr.gl, layer = vr.layer;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+  gl.enable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.clearColor(0.03, 0.04, 0.06, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  var hp = pose.transform.position;
+  vr.headPos = [hp.x, hp.y, hp.z];
+  var hm = pose.transform.matrix;
+  vr.headFwd = vrNorm([-hm[8], -hm[9], -hm[10]]);
+
+  /* Fade state machine for stop/place transitions. */
+  if (vr.fade < vr.fadeTarget) vr.fade = Math.min(1, vr.fade + 0.08);
+  else if (vr.fade > vr.fadeTarget) vr.fade = Math.max(0, vr.fade - 0.08);
+  if (vr.fade >= 1 && vr.pendingAction){
+    var act = vr.pendingAction; vr.pendingAction = null;
+    act();
+    vr.fadeTarget = 0;
+  }
+
+  vrPollInputs(frame);
+
+  for (var vi = 0; vi < pose.views.length; vi++){
+    var view = pose.views[vi];
+    var vp = layer.getViewport(view);
+    gl.viewport(vp.x, vp.y, vp.width, vp.height);
+    vrRenderScene(view.projectionMatrix, view.transform.inverse.matrix);
+  }
+}
+function vrPollInputs(frame){
+  var session = vr.session;
+  if (!session || !session.inputSources) return;
+  for (var i = 0; i < session.inputSources.length; i++){
+    var src = session.inputSources[i];
+    /* Globe drag rotation. */
+    if (vr.drag && vr.drag.source === src && vr.mode === "globe"){
+      try {
+        var p = frame.getPose(src.targetRaySpace, vr.refSpace);
+        if (p){
+          var ray = vrRayFromMatrix(p.transform.matrix);
+          var dYaw = Math.atan2(ray.dir[0], -ray.dir[2]) -
+                     Math.atan2(vr.drag.lastDir[0], -vr.drag.lastDir[2]);
+          var dPitch = Math.asin(Math.max(-1, Math.min(1, ray.dir[1]))) -
+                       Math.asin(Math.max(-1, Math.min(1, vr.drag.lastDir[1])));
+          vr.globeRotY += dYaw;
+          vr.globeRotX = Math.max(-1.3, Math.min(1.3, vr.globeRotX - dPitch));
+          vr.drag.moved += Math.abs(dYaw) + Math.abs(dPitch);
+          vr.drag.lastDir = ray.dir;
+        }
+      } catch(e){}
+    }
+    /* Thumbstick stop navigation, debounced. */
+    var gp = src.gamepad;
+    if (gp && gp.axes && gp.axes.length >= 2 &&
+        (vr.mode === "pano" || vr.mode === "gallery")){
+      var ax = gp.axes.length >= 4 ? gp.axes[2] : gp.axes[0];
+      if (vr.stickCooldown > 0) vr.stickCooldown--;
+      else if (ax > 0.7){ vrGoStop(1); vr.stickCooldown = 45; }
+      else if (ax < -0.7){ vrGoStop(-1); vr.stickCooldown = 45; }
+    }
+  }
+}
+function vrRenderScene(proj, view){
+  var gl = vr.gl;
+  gl.useProgram(vr.prog);
+  var white = [1, 1, 1, 1];
+  var gold = [0.85, 0.66, 0.31, 1];
+  var goldDim = [0.55, 0.42, 0.2, 1];
+
+  if (vr.mode === "pano"){
+    var stop = vrCurrentStop();
+    var heading = stop ? (stop.heading || 0) : 0;
+    var model = vrMatMultiply(
+      vrMatTranslation(vr.headPos[0], vr.headPos[1], vr.headPos[2]),
+      vrMatMultiply(vrMatRotY(heading * Math.PI / 180), vrMatScale(20)));
+    vrDraw(vr.buffers.sphere, model, vr.panoTex, white, vr.panoReady, proj, view);
+    var facts = (stop && stop.facts) || [];
+    facts.forEach(function(f){
+      if (f.yaw === undefined) return;
+      var pos = vrPinWorldPos(f);
+      /* Pins are placed relative to origin; shift to head height. */
+      pos = [pos[0] + vr.headPos[0], pos[1] + vr.headPos[1],
+             pos[2] + vr.headPos[2]];
+      vrDrawMarker(pos, 0.14, gold, proj, view);
+    });
+  } else if (vr.mode === "globe"){
+    /* Starfield-ish dark room: large dark sphere. */
+    var room = vrMatMultiply(
+      vrMatTranslation(vr.headPos[0], vr.headPos[1], vr.headPos[2]),
+      vrMatScale(30));
+    vrDraw(vr.buffers.sphere, room, null, [0.04, 0.05, 0.09, 1], false,
+      proj, view);
+    var gm = vrMatMultiply(vrMatTranslation(
+        vr.globeCenter[0], vr.globeCenter[1], vr.globeCenter[2]),
+      vrMatMultiply(vrMatRotY(vr.globeRotY),
+        vrMatMultiply(vrMatRotX(vr.globeRotX), vrMatScale(vr.globeR))));
+    vrDraw(vr.buffers.sphere, gm, vr.earthTex,
+      vr.earthReady ? white : [0.2, 0.35, 0.6, 1], vr.earthReady, proj, view);
+    CITIES.forEach(function(c){
+      if (c.lat === undefined || c.lon === undefined || c.soon) return;
+      var pos = vrGlobePinPos(c);
+      var out = vrNorm(vrSub(pos, vr.globeCenter));
+      var toViewer = vrNorm(vrSub(vr.headPos, vr.globeCenter));
+      var facing = vrDot(out, toViewer);
+      if (facing < 0.05) return;
+      vrDrawMarker(pos, 0.016, facing > 0.5 ? gold : goldDim, proj, view);
+    });
+  } else if (vr.mode === "gallery"){
+    var room2 = vrMatMultiply(
+      vrMatTranslation(vr.headPos[0], vr.headPos[1], vr.headPos[2]),
+      vrMatScale(30));
+    vrDraw(vr.buffers.sphere, room2, null, [0.09, 0.08, 0.07, 1], false,
+      proj, view);
+    if (city){
+      for (var i = 0; i < city.stops.length && i < 4; i++){
+        var wall = vrGalleryWall(i);
+        /* Frame backing, slightly larger than the photo. */
+        var backModel = vrMatFromBasis(
+          vrAdd(wall.center, vrScale(wall.normal, -0.03)),
+          wall.right, wall.up, wall.normal, wall.halfW + 0.08, wall.halfH + 0.08);
+        vrDraw(vr.buffers.quad, backModel, null, [0.16, 0.13, 0.09, 1],
+          false, proj, view);
+        var model2 = vrMatFromBasis(wall.center, wall.right, wall.up,
+          wall.normal, wall.halfW, wall.halfH);
+        vrDraw(vr.buffers.quad, model2, vr.galleryTex[i],
+          vr.galleryReady[i] ? white : [0.25, 0.25, 0.28, 1],
+          vr.galleryReady[i], proj, view);
+        var facts2 = city.stops[i].facts || [];
+        for (var j = 0; j < facts2.length; j++){
+          var mx = facts2.length === 1 ? 0 :
+            -0.9 + 1.8 * j / (facts2.length - 1);
+          var mCenter = vrAdd(wall.center,
+            vrAdd(vrScale(wall.right, mx), [0, -1.35, 0]));
+          vrDrawMarker(mCenter, 0.09,
+            i === stopIdx ? gold : goldDim, proj, view);
+        }
+      }
+    }
+  }
+
+  /* Controller rays. */
+  if (vr.session && vr.session.inputSources){
+    for (var k = 0; k < vr.session.inputSources.length; k++){
+      var src = vr.session.inputSources[k];
+      if (!src.targetRaySpace) continue;
+      /* Ray pose is read in vrPollInputs/select events; for drawing we
+         need the frame, stored on vr during vrFrame. */
+      if (vr._frame){
+        try {
+          var p = vr._frame.getPose(src.targetRaySpace, vr.refSpace);
+          if (p){
+            var ray = vrRayFromMatrix(p.transform.matrix);
+            var end = vrAdd(ray.origin, vrScale(ray.dir, 6));
+            var mid = vrScale(vrAdd(ray.origin, end), 0.5);
+            var basis = vrBillboardBasis(mid, vr.headPos);
+            var len = 3;
+            var rayModel = vrMatFromBasis(mid, basis.right,
+              vrNorm(vrSub(end, ray.origin)), basis.normal, 0.004, len);
+            vrDraw(vr.buffers.quad, rayModel, null,
+              [0.85, 0.66, 0.31, 0.85], false, proj, view);
+          }
+        } catch(e){}
+      }
+    }
+  }
+
+  /* Panel on top. */
+  var panel = vrActivePanel();
+  if (panel && vr.panelTex){
+    gl.disable(gl.DEPTH_TEST);
+    var pm = vrMatFromBasis(panel.center, panel.right, panel.up,
+      panel.normal, 0.85, 0.53);
+    vrDraw(vr.buffers.quad, pm, vr.panelTex, white, true, proj, view);
+    gl.enable(gl.DEPTH_TEST);
+  }
+}
+
+/* Store frame for ray drawing; wrap vrFrame's scene call. */
+var vrFrameInner = vrFrame;
+vrFrame = function(time, frame){
+  vr._frame = frame;
+  vrFrameInner(time, frame);
+};
+
+window.__cwVR = {
+  supported: vrSupported,
+  state: function(){
+    return { mode: vr.mode, inSession: !!vr.session,
+             panelOpen: !!vrActivePanel() };
+  },
+  math: {
+    yawPitchToVec: vrYawPitchToVec, latLonToVec: vrLatLonToVec,
+    raySphere: vrRaySphere, rayQuad: vrRayQuad,
+    billboardBasis: vrBillboardBasis, rayFromMatrix: vrRayFromMatrix,
+    matMultiply: vrMatMultiply, matRotY: vrMatRotY, matRotX: vrMatRotX,
+    transformPoint: vrTransformPoint, transformDir: vrTransformDir,
+    angleBetween: vrAngleBetween
+  }
+};
+
+if (document.readyState === "loading")
+  document.addEventListener("DOMContentLoaded", vrMakeButtons);
+else vrMakeButtons();
+})();
+
 </script>
 <!-- Jade Static Builds share button -->
 <style>#jsb-share{display:inline-flex;align-items:center;gap:6px;flex:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#jsb-share:active{background:rgba(216,169,78,.35)}@media (max-width:480px){.hud-top{gap:7px}.hud-btn{padding:12px 11px}}</style>
