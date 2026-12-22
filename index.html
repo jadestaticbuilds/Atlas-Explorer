@@ -56451,7 +56451,7 @@ canvas.addEventListener("webglcontextrestored", function(){
 });
 
 /* ---------- Walk state ---------- */
-var city = null, stopIdx = 0;
+var city = null, stopIdx = 0, targetIdx = 0;
 var yaw = 0, pitch = 0, fov = 1.25;            /* radians; fov is vertical */
 var yawVel = 0, pitchVel = 0;
 var mixAmt = 0, fading = false, fadeStart = 0, fadeDur = 650;
@@ -56502,6 +56502,13 @@ var CW_HIRES = (function(){
 window.__cwStats = { walkFrames: 0, hiUpgrades: 0, hiFailures: 0 };
 function cwHiUrl(stop){
   if (!CW_HIRES || !stop) return null;
+  /* CW_HIRES sampled the connection once at boot. Sample it again at
+     fetch time: a data saver switched on mid-session, or a drop to
+     2g, must stop the sharper copy from starting at all. Where the
+     browser reports no connection signal, the boot decision stands. */
+  var conn = navigator.connection || {};
+  if (conn.saveData) return null;
+  if (/^(slow-)?2g$/.test(conn.effectiveType || "")) return null;
   if (stop.imgHi) return stop.imgHi;
   if (/jadestaticbuilds\.github\.io\/Atlas-Explorer\/[a-z0-9-]+\.jpg$/.test(stop.img))
     return stop.img.replace(/\.jpg$/, "-8192.jpg");
@@ -56566,7 +56573,7 @@ function adjacentCity(dir){
 }
 function enterCity(c, startIdx){
   if (window.cwGlobe) Globe.stop();
-  city = c; stopIdx = startIdx || 0; cwStopLoaded = false; cwOpenFactIdx = -1;
+  city = c; stopIdx = startIdx || 0; targetIdx = stopIdx; cwStopLoaded = false; cwOpenFactIdx = -1;
   pickerEl.style.display = "none";
   walkEl.style.display = "block";
   var gal = !!c.gallery;
@@ -56883,10 +56890,17 @@ document.getElementById("factClose").addEventListener("click", function(){ hideF
 factEl.addEventListener("keydown", function(ev){ if (ev.key === "Escape") hideFact(true); });
 
 var goToken = 0;
+/* targetIdx is the stop the user has asked for, set the moment a
+   navigation starts; stopIdx is the stop actually on screen, set only
+   when its picture lands. Prev/next, swipe, and keys step from
+   targetIdx, so two quick taps during a slow load move two stops
+   instead of both aiming at the same one (Claude audit, Dec 22, 2026).
+   A failed load reconciles targetIdx back to the displayed stopIdx. */
 function goToStop(idx, instant){
   if (city && city.gallery) return goToGalleryStop(idx);
   var myCity = city;
   var token = ++goToken;
+  targetIdx = idx;
   var fromHistory = cwSuppressOnce; cwSuppressOnce = false;
   var stop = city.stops[idx];
   hideFact();
@@ -56897,6 +56911,7 @@ function goToStop(idx, instant){
     cwStopLoaded = true;
     showLoading(false);
     stopIdx = idx;
+    targetIdx = idx;
     currentImg = img;
     if (instant || reducedMotion){
       uploadTexture(texA, img);
@@ -56922,8 +56937,12 @@ function goToStop(idx, instant){
     cwApplyPendingFact();
     /* The 3840 picture is already on screen. Where a bounded sharper
        copy exists, fetch it behind the view and swap the texture when
-       it lands, mid-fade included. Failure changes nothing. */
-    var hi = cwHiUrl(stop);
+       it lands, mid-fade included. Failure changes nothing. Never
+       START that fetch for a stop the user has already left, and let
+       cwHiUrl re-check the connection at start time, so a data saver
+       or a drop to 2g mid-session stops the big download before it
+       begins (Claude audit, Dec 22, 2026). */
+    var hi = (token === goToken && city === myCity) ? cwHiUrl(stop) : null;
     if (hi) loadImageRaw(hi).then(function(hiImg){
       if (token !== goToken || city !== myCity) return;
       currentImg = hiImg;
@@ -56937,6 +56956,7 @@ function goToStop(idx, instant){
     });
   }).catch(function(){
     if (token !== goToken || city !== myCity) return;
+    targetIdx = stopIdx; /* load failed: step from the stop on screen */
     cwPendingFact = null;
     if (!cwStopLoaded){
       /* The first view of a place failed, so there is no walk to return
@@ -56954,6 +56974,7 @@ var galleryCache = {};
 function goToGalleryStop(idx){
   var myCity = city;
   var token = ++goToken;
+  targetIdx = idx;
   var fromHistory = cwSuppressOnce; cwSuppressOnce = false;
   var stop = city.stops[idx];
   hideFact();
@@ -56964,6 +56985,7 @@ function goToGalleryStop(idx){
     cwStopLoaded = true;
     showLoading(false);
     stopIdx = idx;
+    targetIdx = idx;
     var gi = document.getElementById("galleryImg");
     gi.style.opacity = "0";
     gi.src = stop.img;
@@ -56986,6 +57008,7 @@ function goToGalleryStop(idx){
   img.onload = function(){ galleryCache[stop.img] = img; done(); };
   img.onerror = function(){
     if (token !== goToken || city !== myCity) return;
+    targetIdx = stopIdx; /* load failed: step from the view on screen */
     cwPendingFact = null;
     if (!cwStopLoaded){
       showLoading(true, stop.name + " could not load. Tap here to go back to Cities.");
@@ -57014,11 +57037,11 @@ function goToGalleryStop(idx){
   });
 })();
 prevBtn.addEventListener("click", function(){
-  if (stopIdx > 0) goToStop(stopIdx - 1);
+  if (targetIdx > 0) goToStop(targetIdx - 1);
   else { var pc = adjacentCity(-1); if (pc) enterCity(pc, pc.stops.length - 1); }
 });
 nextBtn.addEventListener("click", function(){
-  if (stopIdx < city.stops.length - 1) goToStop(stopIdx + 1);
+  if (targetIdx < city.stops.length - 1) goToStop(targetIdx + 1);
   else { var nc = adjacentCity(1); if (nc) enterCity(nc, 0); }
 });
 
@@ -58478,7 +58501,7 @@ window.__cwAtlas = {
   cities: CITIES, goTo: cwGoTo, search: cwSearch, sameYear: cwSameYear,
   openExplore: cwOpenExplore,
   state: function(){
-    return { city: city ? city.id : null, stopIdx: stopIdx,
+    return { city: city ? city.id : null, stopIdx: stopIdx, targetIdx: targetIdx,
       fact: cwOpenFactIdx, era: cwOpenEraIdx, loaded: cwStopLoaded, hash: location.hash };
   }
 };
