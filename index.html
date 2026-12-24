@@ -37889,6 +37889,7 @@ var CITIES = [
    {
     "name": "Vei 300, Gamle Longyearbyen",
     "heading": 60,
+    "roll": -36,
     "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Mapillary_%28jenspeterhansen%29_2023-06-06_08H42M25S000_%28791107739408643_at_16jc4uy0GUAnBfkSpbidg8%29_taken_with_Labpano_Pilot_One.jpg/3840px-Mapillary_%28jenspeterhansen%29_2023-06-06_08H42M25S000_%28791107739408643_at_16jc4uy0GUAnBfkSpbidg8%29_taken_with_Labpano_Pilot_One.jpg",
     "credit": "jenspeterhansen (Mapillary), CC BY-SA 4.0, via Wikimedia Commons",
     "facts": [
@@ -38033,6 +38034,7 @@ var CITIES = [
    {
     "name": "Road Above the Town",
     "heading": 40,
+    "roll": -28,
     "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Mapillary_%28jenspeterhansen%29_2023-06-06_08H42M54S000_%28189662744058306_at_16jc4uy0GUAnBfkSpbidg8%29_taken_with_Labpano_Pilot_One.jpg/3840px-Mapillary_%28jenspeterhansen%29_2023-06-06_08H42M54S000_%28189662744058306_at_16jc4uy0GUAnBfkSpbidg8%29_taken_with_Labpano_Pilot_One.jpg",
     "credit": "jenspeterhansen (Mapillary), CC BY-SA 4.0, via Wikimedia Commons",
     "facts": [
@@ -38176,6 +38178,7 @@ var CITIES = [
    {
     "name": "Red Buildings by the Fjord",
     "heading": -60,
+    "roll": -30,
     "img": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Mapillary_%28jenspeterhansen%29_2023-06-06_08H43M05S000_%28782852543279346_at_16jc4uy0GUAnBfkSpbidg8%29_taken_with_Labpano_Pilot_One.jpg/3840px-Mapillary_%28jenspeterhansen%29_2023-06-06_08H43M05S000_%28782852543279346_at_16jc4uy0GUAnBfkSpbidg8%29_taken_with_Labpano_Pilot_One.jpg",
     "credit": "jenspeterhansen (Mapillary), CC BY-SA 4.0, via Wikimedia Commons",
     "facts": [
@@ -56359,7 +56362,7 @@ Globe.start();
 var canvas = document.getElementById("gl");
 var gl = canvas.getContext("webgl", { antialias:false, alpha:false }) ||
          canvas.getContext("experimental-webgl");
-var prog, uYaw, uPitch, uFov, uAspect, uMix, uTexA, uTexB;
+var prog, uYaw, uPitch, uFov, uAspect, uMix, uTexA, uTexB, uRoll;
 var texA = null, texB = null;
 function makeShader(type, src){
   var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
@@ -56372,7 +56375,7 @@ function initGL(){
     "precision highp float;",
     "varying vec2 v;",
     "uniform sampler2D texA; uniform sampler2D texB;",
-    "uniform float yaw; uniform float pitch; uniform float fov; uniform float aspect; uniform float mixAmt;",
+    "uniform float yaw; uniform float pitch; uniform float fov; uniform float aspect; uniform float mixAmt; uniform float roll;",
     "void main(){",
     "  float t = tan(fov*0.5);",
     "  vec3 dir = normalize(vec3(v.x*aspect*t, v.y*t, -1.0));",
@@ -56380,6 +56383,8 @@ function initGL(){
     "  dir = vec3(dir.x, cp*dir.y - sp*dir.z, sp*dir.y + cp*dir.z);",
     "  float cy = cos(yaw), sy = sin(yaw);",
     "  dir = vec3(cy*dir.x - sy*dir.z, dir.y, sy*dir.x + cy*dir.z);",
+    "  float cg = cos(roll), sg = sin(roll);",
+    "  dir = vec3(cg*dir.x - sg*dir.y, sg*dir.x + cg*dir.y, dir.z);",
     "  float u = atan(dir.x, -dir.z) / 6.2831853 + 0.5;",
     "  float w = 0.5 - asin(clamp(dir.y,-1.0,1.0)) / 3.14159265;",
     "  vec2 uv = vec2(u, w);",
@@ -56403,6 +56408,7 @@ function initGL(){
   uFov = gl.getUniformLocation(prog, "fov");
   uAspect = gl.getUniformLocation(prog, "aspect");
   uMix = gl.getUniformLocation(prog, "mixAmt");
+  uRoll = gl.getUniformLocation(prog, "roll");
   uTexA = gl.getUniformLocation(prog, "texA");
   uTexB = gl.getUniformLocation(prog, "texB");
   gl.uniform1i(uTexA, 0); gl.uniform1i(uTexB, 1);
@@ -56458,6 +56464,12 @@ var yawVel = 0, pitchVel = 0;
 var mixAmt = 0, fading = false, fadeStart = 0, fadeDur = 650;
 var currentImg = null; /* resolved image (full-res or fallback) of current stop */
 var yawFrom = 0, yawTo = 0, fovFrom = 1.25;
+var viewRoll = 0, rollFrom = 0, rollTo = 0;
+/* A stop may carry "roll" (degrees, ffmpeg v360 convention): its source
+   panorama was captured with the camera rolled around its forward axis,
+   so the whole world leans. The shader counter-rotates the texture space
+   by the opposite angle. Measured per frame, Dec 24, 2026 (Longyearbyen). */
+function stopRollRad(stop){ return -(stop && stop.roll ? stop.roll : 0) * Math.PI / 180; }
 var imgCache = {}; var imgCacheOrder = [];                              /* url -> HTMLImageElement (loaded) */
 var reducedMotion = false;
 try { reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
@@ -56919,6 +56931,7 @@ function goToStop(idx, instant){
       uploadTexture(texB, img);
       mixAmt = 0; fading = false;
       yaw = deg(stop.heading || 0); pitch = deg(stop.pitch || 0); fov = 1.25;
+      viewRoll = rollFrom = rollTo = stopRollRad(stop);
       yawVel = pitchVel = 0;
     } else {
       /* Crossfade with a gentle push-in, easing the view toward the
@@ -56931,6 +56944,7 @@ function goToStop(idx, instant){
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
       yawTo = yaw + d;
+      rollFrom = viewRoll; rollTo = stopRollRad(stop);
       fovFrom = fov;
     }
     updateHud();
@@ -57776,6 +57790,7 @@ function frame(now){
     var e = t * t * (3 - 2 * t);
     mixAmt = e;
     yaw = yawFrom + (yawTo - yawFrom) * e;
+    viewRoll = rollFrom + (rollTo - rollFrom) * e;
     fov = fovFrom + (1.25 - fovFrom) * e - Math.sin(e * Math.PI) * 0.16;
     if (t >= 1){
       fading = false; mixAmt = 0;
@@ -57792,6 +57807,7 @@ function frame(now){
   gl.uniform1f(uFov, fov);
   gl.uniform1f(uAspect, aspect);
   gl.uniform1f(uMix, mixAmt);
+  gl.uniform1f(uRoll, viewRoll);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   placePins(aspect);
 }
@@ -57808,6 +57824,12 @@ function placePins(aspect){
     var dx = Math.sin(fy) * Math.cos(fp);
     var dy = Math.sin(fp);
     var dz = -Math.cos(fy) * Math.cos(fp);
+    /* The pin lives in texture space; the renderer counter-rotates that
+       space by viewRoll, so undo the roll first, then yaw, then pitch. */
+    var cg2 = Math.cos(viewRoll), sg2 = Math.sin(viewRoll);
+    var rx = cg2 * dx + sg2 * dy;
+    var ry = -sg2 * dx + cg2 * dy;
+    dx = rx; dy = ry;
     /* Inverse-rotate into camera space: undo yaw, then pitch. */
     var x1 = cy * dx + sy * dz;
     var z1 = -sy * dx + cy * dz;
@@ -58601,6 +58623,10 @@ function vrMatRotY(rad){
   var c = Math.cos(rad), s = Math.sin(rad), m = vrMatIdentity();
   m[0] = c; m[2] = -s; m[8] = s; m[10] = c; return m;
 }
+function vrMatRotZ(rad){
+  var c = Math.cos(rad), s = Math.sin(rad), m = vrMatIdentity();
+  m[0] = c; m[1] = s; m[4] = -s; m[5] = c; return m;
+}
 function vrMatRotX(rad){
   var c = Math.cos(rad), s = Math.sin(rad), m = vrMatIdentity();
   m[5] = c; m[6] = s; m[9] = -s; m[10] = c; return m;
@@ -59214,7 +59240,8 @@ function vrPinWorldPos(fact){
   var stop = vrCurrentStop();
   var heading = stop ? (stop.heading || 0) : 0;
   var v = vrYawPitchToVec(fact.yaw || 0, fact.pitch || 0);
-  var m = vrMatRotY(heading * Math.PI / 180);
+  var m = vrMatMultiply(vrMatRotY(heading * Math.PI / 180),
+    vrMatRotZ((stop && stop.roll ? stop.roll : 0) * Math.PI / 180));
   return vrScale(vrTransformDir(m, v), 9);
 }
 function vrGlobePinPos(c){
@@ -59518,7 +59545,8 @@ function vrRenderScene(proj, view){
     var heading = stop ? (stop.heading || 0) : 0;
     var model = vrMatMultiply(
       vrMatTranslation(vr.headPos[0], vr.headPos[1], vr.headPos[2]),
-      vrMatMultiply(vrMatRotY(heading * Math.PI / 180), vrMatScale(20)));
+      vrMatMultiply(vrMatRotY(heading * Math.PI / 180),
+        vrMatMultiply(vrMatRotZ((stop && stop.roll ? stop.roll : 0) * Math.PI / 180), vrMatScale(20))));
     /* Untextured means still loading: a quiet dark room with the status
        card in it, never a white sphere. */
     vrDraw(vr.buffers.sphere, model, vr.panoTex,
